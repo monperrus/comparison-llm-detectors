@@ -51,3 +51,14 @@ Each detector must score a known-AI text (claude-sonnet-5 output) above a known-
 ## Amendment 1 (2026-11-28, before any generation or scoring)
 - The generator named `claude-sonnet-5` above is `claude-sonnet-5-5`; H4 refers to it.
 - Generator set widened from 6 to 9 models (7 families), because more backends of `~/bin/best-effort-completions.py --model` work than first checked: add `gpt-5.6-terra` (OpenAI), `kimi-k3` (Moonshot) and `azure/deepseek-flash` (DeepSeek V4 Flash). Reasoning models get `max_tokens` 4,000 so their reasoning does not eat the answer. AI texts: 600 × 9 = 5,400.
+
+## Amendment 2 (2026-11-28, before any generation or scoring)
+Found while building the human corpus (`detbench corpus`):
+- **ICLR reviews** come from the Hugging Face mirror `JerMa88/ICLR_Peer_Reviews_2021` (raw OpenReview API records), because the OpenReview API now requires a browser challenge. Only ICLR 2021 is available there (reviews written in 2020, last modified before 2022-11-30); one review per paper.
+- **PERSUADE 2.0** comes from the Hugging Face mirror `ruudra1/PERSUADE` (the official CSV files), because Zenodo refuses automated downloads. Native = `ell_status == "No"`.
+- **Non-native domain = 120 ELLIPSE essays** (English learners, grades 8-12), not TOEFL + ELLIPSE. Reason: Liang's TOEFL essays have a median of about 100 words against about 380 for the native essays, so H3 would compare lengths, not writers. ELLIPSE and PERSUADE come from the same research group and the same school setting.
+- **The 91 TOEFL essays** become a human-only set (`toefl`, no AI counterpart) for the Liang replication: FPR at the 50-word threshold calibrated on the pooled human texts of the 5 domains.
+- **Minimum lengths**, so that every document reaches its length bucket: arXiv abstracts ≥ 150 words; other domains ≥ 330 words. Human texts are capped at 700 words at a sentence boundary; the full-length condition is still capped at 600 words.
+- **Truncation rule:** whole sentences from the start, total within [0.8, 1.2] × bucket; a text that cannot meet it is excluded from that bucket and the count is reported.
+- **Primary setting** = the 300-word bucket over iclr, essay_native, essay_nonnative and wikipedia. arXiv abstracts cannot reach 300 words; they enter the 50- and 150-word buckets. H3 is evaluated in the primary setting.
+- **Wikipedia** articles are sampled from the first of the 41 shards of the 2022-03-01 dump (shard order follows article id, so older articles are over-represented). Listed as a threat.
