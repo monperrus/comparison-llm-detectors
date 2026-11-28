@@ -15,6 +15,8 @@ def normalize(text: str) -> str:
     """Same surface normalisation for human and AI texts: drop <think> blocks, markdown heading
     lines and bold-only label lines, remove '**', join lines, squeeze whitespace.
     `gpu_generate.clean` is a standalone copy (tested equal)."""
+    if "assistantfinal" in text:  # gpt-oss harmony output: keep the final channel
+        text = text.rsplit("assistantfinal", 1)[1]
     text = _THINK.sub("", text)
     lines = [ln for ln in text.splitlines() if not _MD_LINE.match(ln)]
     text = " ".join(ln.strip() for ln in lines if ln.strip()).replace("**", "")

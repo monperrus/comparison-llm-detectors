@@ -60,3 +60,12 @@ def test_units_buckets_and_full_cap() -> None:
     lengths = {u["length"]: u["words"] for u in us}
     assert set(lengths) == {"50", "150", "300", "full"}
     assert lengths["300"] == 300 and lengths["full"] <= 600
+
+
+def test_harmony_final_channel() -> None:
+    from detbench._text import normalize
+    from detbench.gpu_generate import clean
+
+    assert clean("analysisLet me count words.assistantfinalThe answer.") == "The answer."
+    assert normalize("analysisLet me count.assistantfinalThe answer.") == "The answer."
+    assert clean("analysisWe need 159 words, count manually") == ""
