@@ -22,6 +22,17 @@ detbench score --check    # after detbench/gpu_score.py on a GPU (tools/gpu_setu
 detbench report --out results
 ```
 
+Evasion experiment ([`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md)):
+Llama-3.3-70B rewrites its texts, seeing only desklib's score, until desklib scores them like human text.
+
+```sh
+detbench evade jobs                 # data/evade/jobs.jsonl: Llama 300-word texts + target
+tools/gpu_evade.sh JOBS DIR         # on gpu1, detached: round 0 + 10 rewrite rounds (detbench/gpu_evade.py)
+detbench evade judge-check          # instrument check of the validity judge; silent when it passes
+detbench evade finals               # final text per unit -> data/evade/finals.jsonl, texts-final.jsonl
+detbench evade report --out results # after gpu_score.py on texts-final.jsonl -> evade/scores-final.jsonl
+```
+
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
 (H100 used here); `tools/gpu1_files.py` moves files to and from a Jupyter server.
 

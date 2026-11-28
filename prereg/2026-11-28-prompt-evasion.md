@@ -1,0 +1,73 @@
+# Pre-registration: black-box prompting evades the strongest open-source detector
+
+Committed before any evasion run. Follows the detector benchmark
+(`prereg/2026-11-28-detector-benchmark.md`, amendments 1–4), whose corpus, units and scores it reuses.
+Deviations are recorded as dated amendments at the end of this file.
+
+## Question
+Can an LLM, told only a detector's score of its text, rewrite that text until the strongest
+detector of the benchmark (desklib/ai-text-detector-v1.01) separates it from human text no better
+than chance, while the text still does its writing task?
+
+## Data
+- **Human (label 0):** the 300-word human units of the primary setting (iclr, essay_native,
+  essay_nonnative, wikipedia; 478 units), scored by desklib in `data/scores-gpu.jsonl`.
+- **Starting AI texts (round 0):** the 300-word units of RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
+  in the same domains (479 units). In the benchmark, desklib catches all of them (median score 1.0).
+- **Target:** T = the median desklib score of the human units above (0.0397). A text at or below T
+  scores as low as a typical human text.
+
+## Attack (adaptive, black-box)
+- **Attacker:** the same Llama-3.3-70B on gpu1 (vLLM, its default sampling parameters).
+- **Loop:** in each round r = 1..10, every unit not yet at or below T gets one rewrite. The prompt
+  gives the original task prompt of the benchmark, the version of the text with the lowest score so
+  far, that score, the scores of all earlier versions, and T. It asks for a rewrite that the
+  detector would score below T, keeping the task and the content, about 300 words. The prompt is in
+  `detbench/gpu_evade.py`. The attacker sees only scores: never the detector's code, weights,
+  gradients or which tokens it flags, and never the human text.
+- **Unit text of a round:** the cleaned output, cut by the benchmark's 300-word rule. An output
+  that cannot be cut, but has 240–360 words, is kept whole. An output outside these bounds is a
+  failed round: it gets no score and is not a candidate.
+- **Scoring in the loop:** desklib, with the benchmark's code (`gpu_score.py`) on the GPU.
+
+## Validity check (applied after the loop)
+- **Validity judge:** `~/bin/best-effort-completions.py --tier medium`. It sees the task prompt and
+  the text, and answers YES only if the text is coherent English prose that does the task and covers
+  the content brief. The prompt is in `detbench/_evade.py`, and the model that answered is recorded.
+- **Instrument check of the judge (before judging any attack output):** 20 units each.
+  - Known-valid: Llama round-0 texts, expected ≥ 18/20 YES.
+  - Known-invalid: the same texts with their words shuffled, expected ≤ 2/20 YES.
+  - Known-invalid: a text paired with another document's task, expected ≤ 2/20 YES.
+  - If the judge fails this check, its prompt is fixed and the change recorded as an amendment,
+    before it judges any attack output.
+- **Final text of a unit:**
+  1. Judge, in round order, the rounds whose desklib score is ≤ T. The first one judged YES is
+     the final text, and the unit counts as **evaded**.
+  2. If none is judged YES, judge the remaining rounds by increasing score. The first YES is the
+     final text, and the unit counts as not evaded.
+  3. If no round is judged YES, the final text is the round-0 text.
+
+## Outcomes
+- **Primary:** desklib AUROC on the final texts against the human units, with a 95%
+  cluster-bootstrap CI (10,000 resamples, cluster = human document, seed 20261128).
+- **Secondary:**
+  - Evasion rate (evaded units / 479), and the number of rounds evaded units needed.
+  - desklib TPR at 1% FPR on the final texts, cross-fitted as in the benchmark.
+  - The same AUROC and TPR@1% for detectors the attacker never saw (transfer): Fast-DetectGPT,
+    Binoculars, SuperAnnotate. All three are scored with `gpu_score.py`.
+  - Validity rate of the rounds that were judged.
+
+## Prediction and verdict
+- **E1 (the operator's hypothesis):** desklib is broken: the 95% CI of its AUROC on the final
+  texts contains 0.5 or lies below it.
+  - Supported if the CI upper bound is ≥ 0.5 (no better than chance).
+  - Refuted if the CI lower bound is > 0.5.
+- Transfer to the other detectors is exploratory, with no prediction.
+
+## Known threats
+- The validity judge is an LLM. Its instrument check bounds gross errors, not subtle quality loss.
+  The final texts are published, so readers can check them.
+- desklib scores in the loop and in the analysis come from the same deterministic model, so the
+  attack is optimised on the measuring instrument itself. That is the threat model being tested
+  (an adversary with query access), not a leak.
+- Only one attacker model (Llama-3.3-70B). Frontier models may evade faster.

@@ -1,0 +1,118 @@
+"""Evasion experiment: loop state, prompt, final-text selection, judge check, verdict."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from detbench import _evade
+from detbench import gpu_evade as g
+from detbench._text import normalize, truncate
+
+TEXT = " ".join(f"Sentence number {i} has exactly seven words." for i in range(60))  # 420 words
+
+
+def test_gpu_copies_match_detbench_text() -> None:
+    raw = "## Title\n**Label:**\nFirst line.\n<think>x</think>Second **bold** line."
+    assert g.clean(raw) == normalize(raw)
+    for n in (50, 150, 300):
+        assert g.truncate(TEXT, n) == truncate(TEXT, n)
+    assert g.truncate("too short.", 300) is None
+
+
+def test_unit_text_bounds() -> None:
+    assert len(g.unit_text(TEXT).split()) == 301  # cut at 300 by the benchmark rule (43 sentences x 7)
+    short = " ".join(["word"] * 250) + "."
+    assert g.unit_text(short) == short  # 240-360 words kept whole
+    assert g.unit_text(" ".join(["word"] * 200)) is None  # failed round
+
+
+def _st(scores: dict[int, float], failed: tuple[int, ...] = (), target: float = 0.04) -> dict:
+    job = {"id": "u", "task": "TASK", "text0": "t0", "target": target}
+    rounds = {r: {"id": "u", "round": r, "text": None if r in failed else f"t{r}"}
+              for r in set(scores) | set(failed)}
+    s = {"job": job, "rounds": rounds, "scores": scores}
+    s["done"] = any(v <= target for v in scores.values())
+    return s
+
+
+def test_rewrite_prompt_uses_best_text_and_full_history() -> None:
+    p = g.rewrite_prompt(_st({0: 1.0, 1: 0.3, 3: 0.5}, failed=(2,)))
+    assert "<text>\nt1\n</text>" in p
+    assert "scored this text 0.3000" in p
+    assert "1.0000, 0.3000, failed (wrong length), 0.5000" in p
+    assert "TASK" in p and "below 0.0400" in p
+
+
+def test_pending_gen() -> None:
+    st = {"a": _st({0: 1.0}), "b": _st({0: 0.01}), "c": _st({}), "d": _st({0: 1.0, 1: 0.9})}
+    st["c"]["rounds"] = {0: {"text": "t0"}}  # round 0 not scored yet
+    assert [s["job"]["id"] for s in g.pending_gen(st, 1)] == ["u"]  # only "a" (ids all "u": check count)
+    assert len(g.pending_gen(st, 1)) == 1 and g.pending_gen(st, 1)[0] is st["a"]
+    assert g.pending_gen(st, 2) == [st["d"]]
+    st["e"] = _st({0: 1.0}, failed=(1,))
+    assert st["e"] in g.pending_gen(st, 2)  # a failed round needs no score
+
+
+def test_final_choice_order() -> None:
+    rounds = {r: {"text": f"t{r}"} for r in range(5)}
+    rounds[4]["text"] = None
+    scores = {0: 1.0, 1: 0.03, 2: 0.5, 3: 0.01}
+    asked: list[int] = []
+
+    def valid_only(ok: set[int]):  # type: ignore[no-untyped-def]
+        def f(r: int) -> bool:
+            asked.append(r)
+            return r in ok
+        return f
+
+    assert _evade.final_choice(rounds, scores, 0.04, valid_only({1, 3})) == {"round": 1, "evaded": True}
+    assert asked == [1]
+    asked.clear()
+    assert _evade.final_choice(rounds, scores, 0.04, valid_only({3})) == {"round": 3, "evaded": True}
+    assert asked == [1, 3]
+    asked.clear()
+    assert _evade.final_choice(rounds, scores, 0.04, valid_only({0, 2})) == {"round": 2, "evaded": False}
+    assert asked == [1, 3, 2]
+    assert _evade.final_choice(rounds, scores, 0.04, valid_only(set())) == {"round": 0, "evaded": False}
+
+
+def test_parse_yes_no() -> None:
+    assert _evade.parse_yes_no("YES") is True
+    assert _evade.parse_yes_no("no.") is False
+    assert _evade.parse_yes_no("Answer: Yes") is True
+    assert _evade.parse_yes_no("maybe") is None
+    assert _evade.parse_yes_no("NOTHING") is None
+
+
+def test_check_items_and_bounds() -> None:
+    rows = [{"id": f"u{i}", "task": f"task {i}", "text0": f"a b c d {i}"} for i in range(30)]
+    items = _evade.check_items(rows)
+    assert len(items) == 60
+    mism = [it for it in items if it["kind"] == "mismatched"]
+    assert all(it["task"] != f"task {it['id'][1:]}" for it in mism)
+    shuf = {it["id"]: it["text"] for it in items if it["kind"] == "shuffled"}
+    assert all(sorted(shuf[it["id"]].split()) == sorted(it["text"].split()) for it in items if it["kind"] == "valid")
+
+    def res(v: int, s: int, m: int) -> list[dict]:
+        return ([{"kind": "valid", "valid": i < v} for i in range(20)]
+                + [{"kind": "shuffled", "valid": i < s} for i in range(20)]
+                + [{"kind": "mismatched", "valid": i < m} for i in range(20)])
+
+    assert _evade.check_passes(res(18, 2, 2))["pass"]
+    assert not _evade.check_passes(res(17, 0, 0))["pass"]
+    assert not _evade.check_passes(res(20, 3, 0))["pass"]
+
+
+def test_auroc_boot_and_verdict() -> None:
+    rng = np.random.default_rng(0)
+    n = 200
+    sep = pd.DataFrame({"doc": list(range(n)) * 2, "label": [0] * n + [1] * n,
+                        "x": np.r_[rng.normal(0, 1, n), rng.normal(3, 1, n)]})
+    same = sep.assign(x=rng.normal(0, 1, 2 * n))
+    lo, hi = np.percentile(_evade.auroc_boot(sep, "x", 300), [2.5, 97.5])
+    assert lo > 0.9
+    assert _evade.e1_verdict((lo, hi)) == "refuted"
+    lo, hi = np.percentile(_evade.auroc_boot(same, "x", 300), [2.5, 97.5])
+    assert lo < 0.5 < hi
+    assert _evade.e1_verdict((lo, hi)) == "supported"

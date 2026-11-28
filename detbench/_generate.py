@@ -45,9 +45,18 @@ class EmptyGeneration(LLMError):
 
 def complete(model: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600) -> dict:
     """One chat completion; returns {'text', 'model'}; raises LLMError on failure or empty text."""
+    return _complete(["--model", model], model, prompt, max_tokens, timeout)
+
+
+def complete_tier(tier: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600) -> dict:
+    """As `complete`, on the first working backend of a best-effort tier; 'model' says which answered."""
+    return _complete(["--tier", tier], f"tier {tier}", prompt, max_tokens, timeout)
+
+
+def _complete(sel: list[str], model: str, prompt: str, max_tokens: int, timeout: int) -> dict:
     payload = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
     r = subprocess.run(
-        [str(BEST_EFFORT), "--model", model], input=json.dumps(payload), capture_output=True, text=True, check=False,
+        [str(BEST_EFFORT), *sel], input=json.dumps(payload), capture_output=True, text=True, check=False,
         timeout=timeout,
     )
     if r.returncode != 0:

@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from . import _corpus, _generate, _units
-from ._text import words
+from . import _corpus, _evade, _generate, _units
+from ._text import sha, words
 
 
 def data_dir() -> Path:
@@ -222,6 +222,97 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scores_map(*files: str) -> dict[tuple[str, str], float]:
+    return {(r["sha"], r["detector"]): r["score"] for f in files for r in read_jsonl(data_dir() / f)}
+
+
+def cmd_evade_jobs(args: argparse.Namespace) -> int:
+    units = read_jsonl(data_dir() / "units.jsonl")
+    t = _evade.target(units, _scores_map("scores-gpu.jsonl"))
+    if abs(t - _evade.PREREG_TARGET) > 5e-5:
+        print(f"error: target {t:.6f} differs from the pre-registered {_evade.PREREG_TARGET}", file=sys.stderr)
+        return 1
+    texts = {r["sha"]: r["text"] for r in read_jsonl(data_dir() / "texts.jsonl")}
+    human = {r["id"]: r for r in read_jsonl(data_dir() / "human.jsonl")}
+    briefs = {r["id"]: r["brief"] for r in read_jsonl(data_dir() / "briefs.jsonl")}
+    rows = _evade.jobs(units, texts, human, briefs, t)
+    write_jsonl(data_dir() / "evade" / "jobs.jsonl", rows)
+    if args.json:
+        print(json.dumps({"jobs": len(rows), "target": t}))
+    return 0
+
+
+def cmd_evade_judge_check(args: argparse.Namespace) -> int:
+    d = data_dir() / "evade"
+    out = d / "judge-check.jsonl"
+    items = _evade.check_items(read_jsonl(d / "jobs.jsonl"))
+    done = {(r["kind"], r["id"]) for r in read_jsonl(out)}
+    todo = [it for it in items if (it["kind"], it["id"]) not in done]
+
+    def one(it: dict) -> dict:
+        return {"kind": it["kind"], "id": it["id"], "expect": it["expect"], **_evade.judge(it["task"], it["text"])}
+
+    _, fail = _run_pool(todo, one, out, args.workers)
+    res = _evade.check_passes(read_jsonl(out))
+    if args.json or not res["pass"]:
+        print(json.dumps(res))
+    return 1 if fail or not res["pass"] else 0
+
+
+def cmd_evade_finals(args: argparse.Namespace) -> int:
+    d = data_dir() / "evade"
+    if not _evade.check_passes(read_jsonl(d / "judge-check.jsonl"))["pass"]:
+        print("error: the validity judge has not passed its instrument check (detbench evade judge-check)",
+              file=sys.stderr)
+        return 1
+    job_rows = {j["id"]: j for j in read_jsonl(d / "jobs.jsonl")}
+    rounds, scores = _evade.read_state(d / "loop")
+    cache_f = d / "validity.jsonl"
+    cache = {(r["id"], r["round"]): r["valid"] for r in read_jsonl(cache_f)}
+
+    def one(j: dict) -> dict:
+        uid = j["id"]
+
+        def is_valid(r: int) -> bool:
+            if (uid, r) not in cache:
+                v = _evade.judge(j["task"], rounds[uid][r]["text"])
+                with cache_f.open("a") as f:  # one append per line: atomic enough across threads
+                    f.write(json.dumps({"id": uid, "round": r, **v}, ensure_ascii=False) + "\n")
+                cache[(uid, r)] = v["valid"]
+            return cache[(uid, r)]
+
+        c = _evade.final_choice(rounds[uid], scores.get(uid, {}), j["target"], is_valid)
+        text = rounds[uid][c["round"]]["text"]
+        return {"id": uid, "doc": j["doc"], "domain": j["domain"], **c, "desklib_loop": scores[uid][c["round"]],
+                "rounds_run": max(rounds[uid]), "sha": sha(text), "text": text}
+
+    missing = [u for u in job_rows if u not in rounds or 0 not in scores.get(u, {})]
+    if missing:
+        print(f"error: {len(missing)} units have no scored round 0 in {d / 'loop'}", file=sys.stderr)
+        return 1
+    tmp = d / "finals.part.jsonl"
+    tmp.unlink(missing_ok=True)
+    _, fail = _run_pool(list(job_rows.values()), one, tmp, args.workers)
+    if fail:
+        return 1
+    rows = sorted(read_jsonl(tmp), key=lambda r: r["id"])
+    write_jsonl(d / "finals.jsonl", rows)
+    write_jsonl(d / "texts-final.jsonl", [{"sha": r["sha"], "text": r["text"]} for r in rows])
+    tmp.unlink()
+    if args.json:
+        print(json.dumps({"finals": len(rows), "evaded": sum(r["evaded"] for r in rows)}))
+    return 0
+
+
+def cmd_evade_report(args: argparse.Namespace) -> int:
+    from . import _report_evade
+
+    summary = _report_evade.build(data_dir(), Path(args.out), n_boot=args.n_boot)
+    if args.json:
+        print(json.dumps({"E1": summary["E1"], "desklib_auroc": summary["detectors"]["desklib"]["auroc"]}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -258,6 +349,24 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--n-boot", type=int, default=10_000)
     r.add_argument("--json", action="store_true", help="print recommended set and hypothesis verdicts")
     r.set_defaults(fn=cmd_report)
+    e = sub.add_parser("evade", help="black-box evasion experiment (prereg/2026-11-28-prompt-evasion.md)")
+    es = e.add_subparsers(dest="evade_cmd", required=True)
+    x = es.add_parser("jobs", help="starting texts + target -> data/evade/jobs.jsonl, for gpu_evade.py")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_jobs)
+    x = es.add_parser("judge-check", help="instrument check of the validity judge; silent when it passes")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_judge_check)
+    x = es.add_parser("finals", help="final text per unit (validity judge) from data/evade/loop/")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_finals)
+    x = es.add_parser("report", help="results/evasion.md + results/evasion.json")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 
