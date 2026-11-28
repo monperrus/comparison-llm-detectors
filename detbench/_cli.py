@@ -136,8 +136,18 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print(json.dumps(j, ensure_ascii=False))
         return 0
 
-    def one(j: dict) -> dict:
-        res = _generate.complete(j["generator"], j["prompt"])
+    rejects = data_dir() / "ai-rejects.jsonl"
+    tries = Counter(r["id"] for r in read_jsonl(rejects))
+    jobs = [j for j in jobs if tries[j["id"]] < 2]  # empty twice: dropped (pre-registration)
+
+    def one(j: dict) -> dict | None:
+        budget = _generate.RETRY_MAX_TOKENS if tries[j["id"]] else _generate.MAX_TOKENS
+        try:
+            res = _generate.complete(j["generator"], j["prompt"], max_tokens=budget)
+        except _generate.EmptyGeneration as e:
+            with rejects.open("a") as f:
+                f.write(json.dumps({"id": j["id"], "max_tokens": budget, "error": str(e)}) + "\n")
+            raise
         text = _generate.clean_generation(res["text"])
         return {**j, "model_reported": res["model"], "finish_reason": res["finish_reason"],
                 "raw": res["text"], "text": text, "words": words(text)}

@@ -32,8 +32,15 @@ BRIEF_PROMPT = (
 )
 
 
+RETRY_MAX_TOKENS = 16000  # Amendment 4: the single retry of an empty generation
+
+
 class LLMError(RuntimeError):
     pass
+
+
+class EmptyGeneration(LLMError):
+    """The backend answered but produced no text: a generation attempt (Amendment 4)."""
 
 
 def complete(model: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600) -> dict:
@@ -49,7 +56,7 @@ def complete(model: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int
     msg = d["choices"][0]["message"]
     text = (msg.get("content") or "").strip()
     if not text:
-        raise LLMError(f"{model}: empty content (finish_reason={d['choices'][0].get('finish_reason')})")
+        raise EmptyGeneration(f"{model}: empty content (finish_reason={d['choices'][0].get('finish_reason')})")
     return {"text": text, "model": d.get("model", model), "finish_reason": d["choices"][0].get("finish_reason")}
 
 
