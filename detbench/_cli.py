@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus [--check] | briefs | generate."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report."""
 
 from __future__ import annotations
 
@@ -202,6 +202,15 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 1 if missing else 0
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    from . import _report
+
+    summary = _report.build(data_dir(), Path(args.out), n_boot=args.n_boot)
+    if args.json:
+        print(json.dumps({"recommended": summary["recommended"], "hypotheses": summary["hypotheses"]}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -233,6 +242,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--check", action="store_true", required=True)
     s.add_argument("--judge-lengths", default="300")
     s.set_defaults(fn=cmd_score)
+    r = sub.add_parser("report", help="results/report.md + results/summary.json (pre-registered analysis)")
+    r.add_argument("--out", default="results")
+    r.add_argument("--n-boot", type=int, default=10_000)
+    r.add_argument("--json", action="store_true", help="print recommended set and hypothesis verdicts")
+    r.set_defaults(fn=cmd_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 
