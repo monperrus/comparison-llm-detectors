@@ -13,6 +13,35 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 detbench fetch            # download the raw human sources into data/raw/
 detbench corpus           # build data/human.jsonl (5 domains x 120 documents)
 detbench corpus --check   # validate it; silent and exit 0 when valid
+detbench briefs           # one-sentence brief per human document (claude-haiku-4.5)
+detbench generate         # API generators, via ~/bin/best-effort-completions.py -> data/ai.jsonl
+detbench generate --prompts > jobs-gpu.jsonl   # open-weight generators: run tools/gpu_gen.sh on a GPU
+detbench units            # length buckets 50/150/300/full -> data/units.jsonl, data/texts.jsonl
+detbench judge            # LLM judge on the 300-word units -> data/scores-judge.jsonl
+detbench score --check    # after detbench/gpu_score.py on a GPU (tools/gpu_setup.sh): silent when complete
+detbench report --out results
 ```
 
-`DETBENCH_DATA` overrides the data directory (default `./data`).
+`DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
+(H100 used here); `tools/gpu1_files.py` moves files to and from a Jupyter server.
+
+## Findings (2026-11-28)
+
+Full numbers: [`results/report.md`](results/report.md), [`results/summary.json`](results/summary.json).
+Corpus: 600 pre-ChatGPT human documents (ICLR 2021 reviews, PERSUADE native essays, ELLIPSE
+non-native essays, Wikipedia, arXiv abstracts) and 5,384 AI texts from 9 generators (claude-haiku-4.5,
+claude-sonnet-5-5, gpt-5.6-terra, kimi-k3, deepseek-flash, Llama-3.3-70B, Qwen3.6-27B, gemma-3-27b,
+gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedia.
+
+- desklib/ai-text-detector-v1.01 is the only detector in the recommended set: 81.3% [77.8, 84.2].
+  Caveat: it was trained on RAID, which includes Wikipedia and arXiv.
+- Zero-shot: Fast-DetectGPT 52.9%, Binoculars 49.4% (H1, "a zero-shot detector is best", refuted).
+- Frontier generators evade every detector much more: on gpt-5.6-terra, desklib 66.2%, Fast-DetectGPT
+  8.5%, Binoculars 7.3%; on claude-sonnet-5-5, 53.8 / 15.6 / 14.4%. Llama-3.3-70B: 100% for all three.
+- Length matters (H2): desklib 41.5% at 50 words, 81.2% at 300.
+- The LLM judge (claude-haiku-4.5) catches 0.2%; log-likelihood and log-rank 0%; the 2019 OpenAI
+  RoBERTa detector ranks modern AI text as more human than human text (AUROC 0.335).
+- Non-native writers (Liang et al. replication, TOEFL, 50 words): FPR 0% for Fast-DetectGPT,
+  1.4% Binoculars, 5.8% desklib and SuperAnnotate, 13% OpenAI RoBERTa. On ELLIPSE essays (H3) no
+  zero-shot FPR gap was found.
+- RADAR was excluded: it failed the pre-registered instrument check.
