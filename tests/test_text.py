@@ -31,3 +31,12 @@ def test_truncate_tolerance_boundary() -> None:
     text = " ".join(["w"] * 44) + " end. " + TEN + " " + TEN
     out = truncate(text, 50)
     assert out is not None and words(out) == 55
+
+
+def test_normalize_strips_markdown_and_matches_gpu_copy() -> None:
+    from detbench._text import normalize
+    from detbench.gpu_generate import clean
+
+    raw = "#####\n# Summary\n**Strengths:**\nThe paper is **clear**.\n\n<think>hmm</think>Second  line."
+    assert normalize(raw) == "The paper is clear. Second line."
+    assert clean(raw) == normalize(raw)

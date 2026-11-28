@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
-_MD = re.compile(r"^\s*(#+\s.*|\*\*[^*]+\*\*\s*:?\s*)$")
+_MD = re.compile(r"^\s*(#+(\s.*)?|\*\*[^*]+\*\*\s*:?\s*)$")
 
 
 def clean(text: str) -> str:

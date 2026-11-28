@@ -7,6 +7,18 @@ import re
 
 _SENT_END = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][\"')\]]))\s+")
 LENGTHS = (50, 150, 300, 600)
+_MD_LINE = re.compile(r"^\s*(#+(\s.*)?|\*\*[^*]+\*\*\s*:?\s*)$")
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def normalize(text: str) -> str:
+    """Same surface normalisation for human and AI texts: drop <think> blocks, markdown heading
+    lines and bold-only label lines, remove '**', join lines, squeeze whitespace.
+    `gpu_generate.clean` is a standalone copy (tested equal)."""
+    text = _THINK.sub("", text)
+    lines = [ln for ln in text.splitlines() if not _MD_LINE.match(ln)]
+    text = " ".join(ln.strip() for ln in lines if ln.strip()).replace("**", "")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def words(text: str) -> int:

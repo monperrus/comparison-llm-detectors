@@ -1,6 +1,6 @@
 plan-*.md
 __pycache__/
 .venv/
-data/
+/data
 *.egg-info/
 .coverage

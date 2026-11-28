@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
+
+from ._text import normalize
 
 BEST_EFFORT = Path(os.environ.get("BEST_EFFORT", Path.home() / "bin" / "best-effort-completions.py"))
 BRIEF_MODEL = "claude-haiku-4.5"
@@ -77,12 +78,5 @@ def generation_prompt(row: dict, brief: str) -> str:
     raise ValueError(f"no generation prompt for domain {d}")
 
 
-_MD = re.compile(r"^\s*(#+\s.*|\*\*[^*]+\*\*\s*:?\s*)$")
-
-
 def clean_generation(text: str) -> str:
-    """Drop markdown heading lines and bold-only label lines, join paragraphs, squeeze spaces."""
-    lines = [ln for ln in text.splitlines() if not _MD.match(ln)]
-    text = " ".join(ln.strip() for ln in lines if ln.strip())
-    text = text.replace("**", "")
-    return re.sub(r"\s+", " ", text).strip()
+    return normalize(text)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._text import words
+from ._text import normalize, words
 
 SEED = 20261128
 PER_DOMAIN = 120
@@ -39,7 +39,7 @@ RAW_URLS = {
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    return normalize(text)
 
 
 def _cap(text: str) -> str:
@@ -125,7 +125,7 @@ def essay_native(raw: Path) -> list[dict]:
     df = df.drop_duplicates("essay_id")
     df = df[df.ell_status == "No"]
     rows = [
-        _row("essay_native", e, p, f"essay|grade {g}|{a}", t, "<=2020", "PERSUADE 2.0 (ruudra1/PERSUADE)")
+        _row("essay_native", e, p, f"essay|grade {int(g)}|{a}", t, "<=2020", "PERSUADE 2.0 (ruudra1/PERSUADE)")
         for e, t, p, a, g in df[["essay_id", "full_text", "prompt_name", "assignment", "grade_level"]].itertuples(index=False)
         if words(str(t)) >= MIN_WORDS["essay_native"]
     ]
@@ -136,7 +136,7 @@ def essay_nonnative(raw: Path) -> list[dict]:
     """ELLIPSE essays by English language learners, grades 8-12 (collected before 2022)."""
     df = pd.read_csv(raw / "ellipse_train.csv", usecols=["text_id_kaggle", "full_text", "prompt", "grade"])
     rows = [
-        _row("essay_nonnative", f"ellipse-{t}", p, f"essay|grade {g}|{p}", x, "<=2022", "ELLIPSE corpus")
+        _row("essay_nonnative", f"ellipse-{t}", p, f"essay|grade {int(g)}|{p}", x, "<=2022", "ELLIPSE corpus")
         for t, x, p, g in df[["text_id_kaggle", "full_text", "prompt", "grade"]].itertuples(index=False)
         if words(str(x)) >= MIN_WORDS["essay_nonnative"]
     ]
