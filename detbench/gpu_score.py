@@ -161,6 +161,7 @@ def radar_scorer() -> Callable[[str], dict[str, float]]:
 
 def openai_scorer() -> Callable[[str], dict[str, float]]:
     # config has no id2label; OpenAI's detector/server.py reads `fake, real = probs`: index 0 = AI
+    # (checked: mean P(index 0) = 0.987 on GPT-2 XL k40 outputs, 0.05 on WebText, 40 texts each)
     return _seqcls_scorer("openai-community/roberta-large-openai-detector", "roberta_openai", lambda _: 0)
 
 
