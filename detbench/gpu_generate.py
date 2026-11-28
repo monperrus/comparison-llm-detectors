@@ -47,6 +47,7 @@ def main() -> None:
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--max-tokens", type=int, default=4000)
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--gpu-memory-utilization", type=float, default=0.9)
     a = p.parse_args()
 
     from vllm import LLM
@@ -64,7 +65,8 @@ def main() -> None:
     if not jobs:
         return
     # max_num_seqs 256: hybrid Mamba models (Qwen3.6) have fewer cache blocks than the default 1024
-    llm = LLM(model=a.model, max_model_len=8192, gpu_memory_utilization=0.9, max_num_seqs=256)
+    llm = LLM(model=a.model, max_model_len=8192, gpu_memory_utilization=a.gpu_memory_utilization,
+              max_num_seqs=256)
     params = llm.get_default_sampling_params()
     params.max_tokens = a.max_tokens
     convs = [[{"role": "user", "content": j["prompt"]}] for j in jobs]
