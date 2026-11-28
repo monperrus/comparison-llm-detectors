@@ -65,7 +65,7 @@ def main() -> None:
     if not jobs:
         return
     # max_num_seqs 256: hybrid Mamba models (Qwen3.6) have fewer cache blocks than the default 1024
-    llm = LLM(model=a.model, max_model_len=8192, gpu_memory_utilization=a.gpu_memory_utilization,
+    llm = LLM(model=a.model, max_model_len=a.max_tokens + 4480, gpu_memory_utilization=a.gpu_memory_utilization,
               max_num_seqs=256)
     params = llm.get_default_sampling_params()
     params.max_tokens = a.max_tokens

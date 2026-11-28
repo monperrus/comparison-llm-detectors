@@ -73,3 +73,6 @@ Implemented in `detbench/_analysis.py`; a bootstrap replicate resamples human do
 - **H4:** Δ = Binoculars TPR@1% on (gemma-3-27b-it ∪ Llama-3.3-70B) texts − on claude-sonnet-5-5 texts, same human texts and thresholds; verdict as H3.
 - **H5:** Δ = TPR@1%(best of Binoculars, Fast-DetectGPT by point estimate) − TPR@1%(LLM-as-judge), primary setting; verdict as H3.
 - **Liang replication:** FPR of each detector on the 91 TOEFL essays truncated to 50 words, at the threshold calibrated on all human units of the 5 domains at 50 words; reported with a bootstrap CI over essays, no verdict.
+
+## Amendment 4 (2026-11-28, before any scoring): gpt-oss retry budget
+On the first pass, 299 of 600 gpt-oss-20b generations hit the 4,000-token limit inside the reasoning channel (the model counts the words of its draft one by one) and produced no answer. Dropping them after a retry with the same budget would keep only the texts where it did not count, a selection bias. The single pre-registered retry of an empty generation therefore uses a 16,000-token budget (context 20,480) for every generator; texts still empty after it are dropped and counted. Quota or network failures of API backends are not generation attempts: they are retried until the quota resets.
