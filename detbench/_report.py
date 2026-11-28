@@ -63,6 +63,9 @@ def build(data: Path, out: Path, n_boot: int = A.N_BOOT) -> dict:
         return s
 
     prim_u = main5[(main5.length == "300") & main5.domain.isin(A.PRIMARY_DOMAINS)]
+    if JUDGE in all_det and prim_u[JUDGE].isna().any():  # judge still running: report without it
+        all_det.remove(JUDGE)
+        md += [f"⚠️ LLM judge left out: {int(prim_u[JUDGE].isna().sum())} primary units not judged yet.", ""]
     prim = run("primary", prim_u, all_det)
     rec = A.recommended(prim)
     summary["recommended"] = rec
@@ -124,7 +127,7 @@ def build(data: Path, out: Path, n_boot: int = A.N_BOOT) -> dict:
         summary["hypotheses"]["H4"] = {"delta": a.point["binoculars"]["tpr"] - b.point["binoculars"]["tpr"],
                                        "ci": A.ci(diff), "verdict": A.verdict(A.ci(diff))}
     # H5: best zero-shot vs judge
-    if JUDGE in prim.detectors:
+    if JUDGE in prim.detectors:  # else H5 is left out of the summary
         best = max(A.ZERO_SHOT, key=lambda d: prim.point[d]["tpr"])
         diff = prim.boot[best] - prim.boot[JUDGE]
         summary["hypotheses"]["H5"] = {"best_zero_shot": best, "delta": prim.point[best]["tpr"] - prim.point[JUDGE]["tpr"],
