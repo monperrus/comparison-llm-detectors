@@ -1,0 +1,49 @@
+# Pre-registration: open-source detectors of fully AI-generated English text (2026 generators)
+
+Committed before any detector scores a corpus text. Deviations are recorded as dated amendments at the end of this file, never by editing the sections above them.
+
+## Question
+Which freely available (open-weight / open-source) detector best separates human-written English text from text **fully generated** by current LLMs, at a false-positive rate low enough to be usable (1%)?
+
+## Data
+- **Human (label 0):** public texts written before 2022-11-30 (ChatGPT release), 120 documents per domain, sampled uniformly at random with seed 20261128:
+  1. arXiv CS abstracts (arXiv metadata, submitted 2018–2021);
+  2. ICLR 2018–2021 official peer reviews (OpenReview public API);
+  3. native student argumentative essays (PERSUADE 2.0);
+  4. non-native learner essays (TOEFL essays released by Liang et al. 2023, completed with ELLIPSE if fewer than 120 are available);
+  5. Wikipedia article prose (2022-03-01 English dump).
+- **AI (label 1), fully generated:** for each human document H, one text per generator. Input to the generator: the domain's task (e.g. "write the abstract of a paper", "write an ICLR review of this paper", the essay's prompt) + title + a one-sentence content brief of H produced by claude-haiku; H itself is never shown to the generator. Target length: the word count of H. No post-editing.
+- **Generators (6, 5 families):** claude-haiku-4.5 and claude-sonnet-5 (via `best-effort-completions` backends); on gpu1: Llama-3.3-70B-Instruct-FP8, Qwen3.6-27B, gemma-3-27b-it, gpt-oss-20b. Sampling: each model's default temperature, max 1,200 output tokens. Empty, refused or truncated generations are regenerated once, then dropped (and the count is reported).
+- **Length:** texts are scored at their full length (capped at 600 words), and again truncated at a sentence boundary to 50, 150 and 300 words when they are long enough.
+
+## Detectors
+- Zero-shot: Binoculars (Falcon-7b / Falcon-7b-instruct, as in the paper); Fast-DetectGPT (the official repo's default sampling/scoring models); mean log-likelihood and mean log-rank under Falcon-7b (baselines).
+- Supervised classifiers: desklib/ai-text-detector-v1.01; SuperAnnotate/ai-detector; TrustSafeAI/RADAR-Vicuna-7B; openai-community/roberta-large-openai-detector (2019 baseline, expected to be weak).
+- LLM-as-judge: claude-haiku-4.5 asked for a probability in [0, 1] that the text is AI-generated (fixed prompt in the repository).
+
+Each detector produces a continuous score, oriented so that higher = more likely AI.
+
+## Metrics
+- **Primary:** TPR at FPR = 1% (TPR@1%), on texts truncated to 300 words, all domains and generators pooled. The threshold is the 99th percentile of the detector's scores on human texts, estimated with 2-fold cross-fitting over human documents (fit on one half, evaluate FPR and TPR on the other half, swap, average).
+- **Secondary:** AUROC; TPR@1% per length, per domain and per generator; per-domain FPR at the pooled threshold.
+- **Uncertainty:** 95% cluster-bootstrap confidence intervals (10,000 resamples; the cluster is a human document together with its AI counterparts).
+
+## Hypotheses (predictions)
+- **H1:** the detector with the highest TPR@1% is a zero-shot method (Binoculars or Fast-DetectGPT), not a supervised classifier.
+- **H2:** for every detector, TPR@1% at 50 words is at least 20 percentage points lower than at 300 words.
+- **H3:** for Binoculars, Fast-DetectGPT and log-likelihood, FPR on non-native essays is higher than FPR on native student essays, at the pooled threshold (the 95% CI of the difference excludes 0).
+- **H4:** Binoculars has a higher TPR@1% on gemma-3-27b-it and Llama-3.3-70B text than on claude-sonnet-5 text.
+- **H5:** the LLM-as-judge has a lower TPR@1% than the best zero-shot detector.
+
+## Decision rule
+- Detector A **beats** detector B iff the 95% cluster-bootstrap CI of TPR@1%(A) − TPR@1%(B) excludes 0, on the primary setting.
+- The **recommended set** = the detectors that no other detector beats. A set with several members is reported as a tie, never broken by point estimates.
+- A hypothesis is **supported** when the stated difference is in the predicted direction with a 95% CI excluding 0, **refuted** when the CI is entirely on the other side, and **inconclusive** otherwise.
+
+## Instrument validation (before scoring the corpus)
+Each detector must score a known-AI text (claude-sonnet-5 output) above a known-human text (pre-1950 public-domain prose) and give the same score twice on the same 40-word text. A detector that fails is excluded and the reason is reported.
+
+## Known threats
+- Pre-2022 human texts may be in the training sets of the supervised detectors and the scoring LMs, which would underestimate their FPR on new human text.
+- Binoculars' scoring models and gemma/Llama generators share pretraining data → possible favourable bias (tested by H4).
+- The brief (one sentence by claude-haiku) carries topic, not style; residual leakage from H is possible but symmetric across generators.
