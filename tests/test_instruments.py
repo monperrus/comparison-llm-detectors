@@ -27,8 +27,11 @@ def _scores() -> dict[tuple[str, str], float]:
 
 @pytest.mark.parametrize("det", DETECTORS)
 def test_known_ai_scores_above_known_human(det: str) -> None:
+    """A detector failing this must be in _report.EXCLUDED, and only failing ones are."""
+    from detbench._report import EXCLUDED
+
     s = _scores()
-    assert s[("known_ai", det)] > s[("known_human", det)]
+    assert (s[("known_ai", det)] > s[("known_human", det)]) == (det not in EXCLUDED)
 
 
 @pytest.mark.parametrize("det", DETECTORS)

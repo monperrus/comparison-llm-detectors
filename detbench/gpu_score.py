@@ -12,8 +12,8 @@ Detector groups (one model load each):
                log-rank under Falcon-7b.
   desklib      desklib/ai-text-detector-v1.01 (model-card class, max_len 768).
   superannotate SuperAnnotate/ai-detector (official package, with its preprocessing).
-  radar        TrustSafeAI/RADAR-Vicuna-7B (P(AI) = softmax(logits)[0]).
-  openai       openai-community/roberta-large-openai-detector (P(label "Fake")).
+  radar        TrustSafeAI/RADAR-Vicuna-7B, a RoBERTa-large classifier (P(AI) = softmax(logits)[0]).
+  openai       openai-community/roberta-large-openai-detector (P(fake) = softmax(logits)[0]).
 
 Official code is expected under EXT (default ~/detbench/ext): Binoculars at
 c8ae2f90d50ee696418bc71d8d9e5020e5f9d7b8, fast-detect-gpt at 971b05202bac2bb504d60c0ac0812fea7a8f7c82,
@@ -129,9 +129,10 @@ def superannotate_scorer() -> Callable[[str], dict[str, float]]:
 
     @torch.inference_mode()
     def score(text: str) -> dict[str, float]:
-        t = tok.encode_plus(preprocessing_text(text), add_special_tokens=True, max_length=512, padding="longest",
+        t = tok(preprocessing_text(text), add_special_tokens=True, max_length=512, padding="longest",
                             truncation=True, return_token_type_ids=True, return_tensors="pt").to("cuda:0")
         _, logits = model(**t)
+        # model card: tok.encode_plus(...) with the same arguments (removed in transformers 5)
         return {"superannotate": float(F.sigmoid(logits).squeeze(1).item())}
 
     return score
@@ -154,14 +155,13 @@ def _seqcls_scorer(name: str, key: str, ai_index: Callable[[dict], int]) -> Call
 
 
 def radar_scorer() -> Callable[[str], dict[str, float]]:
+    # index 0 = AI, as in the authors' Space app.py (checked on its example texts, fp32 = bf16)
     return _seqcls_scorer("TrustSafeAI/RADAR-Vicuna-7B", "radar", lambda _: 0)
 
 
 def openai_scorer() -> Callable[[str], dict[str, float]]:
-    def fake(id2label: dict) -> int:
-        return next(int(i) for i, lab in id2label.items() if lab.lower() == "fake")
-
-    return _seqcls_scorer("openai-community/roberta-large-openai-detector", "roberta_openai", fake)
+    # config has no id2label; OpenAI's detector/server.py reads `fake, real = probs`: index 0 = AI
+    return _seqcls_scorer("openai-community/roberta-large-openai-detector", "roberta_openai", lambda _: 0)
 
 
 SCORERS = {"falcon": falcon_scorer, "desklib": desklib_scorer, "superannotate": superannotate_scorer,

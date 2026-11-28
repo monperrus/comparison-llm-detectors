@@ -12,7 +12,13 @@ from . import _analysis as A
 from ._metrics import threshold
 
 JUDGE = "llm_judge"
-GPU = ("binoculars", "fastdetectgpt", "loglik", "logrank", "desklib", "superannotate", "radar", "roberta_openai")
+ALL_GPU = ("binoculars", "fastdetectgpt", "loglik", "logrank", "desklib", "superannotate", "radar", "roberta_openai")
+# Pre-registration, "Instrument validation": a detector failing it is excluded and the reason reported.
+EXCLUDED = {
+    "radar": "scored the known-AI text (claude-sonnet-5-5, 0.0046) below the known-human 1903 text (0.0061); "
+             "its wrapper reproduces the authors' own Space examples, so the failure is the detector's",
+}
+GPU = tuple(d for d in ALL_GPU if d not in EXCLUDED)
 
 
 def load(data: Path) -> pd.DataFrame:
@@ -135,6 +141,13 @@ def build(data: Path, out: Path, n_boot: int = A.N_BOOT) -> dict:
         liang[d] = {"fpr": float(x.mean()), "ci": A.ci(boots), "n": len(x)}
     summary["liang_toefl_fpr_50w"] = liang
 
+    # Excluded detectors: exploratory table only
+    ex = [d for d in EXCLUDED if d in u.columns]
+    if ex:
+        s_ex = run("exploratory:excluded", prim_u, ex)
+        md += ["## Excluded detectors (failed instrument validation; exploratory)", "",
+               *[f"- {d}: {EXCLUDED[d]}" for d in ex], "", *_table(s_ex), ""]
+    summary["excluded"] = EXCLUDED
     md += ["## Hypotheses", "", "```json", json.dumps(summary["hypotheses"], indent=1), "```", "",
            "## Liang et al. replication: FPR on TOEFL essays (50 words)", "",
            "| detector | FPR | 95% CI | n |", "|---|---|---|---|"]
