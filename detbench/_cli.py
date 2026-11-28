@@ -1,0 +1,175 @@
+"""Command line: detbench fetch | corpus [--check] | briefs | generate."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+from . import _corpus, _generate
+from ._text import words
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("DETBENCH_DATA", Path.cwd() / "data"))
+
+
+def read_jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def write_jsonl(p: Path, rows: list[dict]) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    tmp.replace(p)
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    raw = data_dir() / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    for name, url in _corpus.RAW_URLS.items():
+        if not (raw / name).exists():
+            subprocess.run(["curl", "-sSfL", "-o", str(raw / name), url], check=True)
+            print(f"fetched {name}")
+    return 0
+
+
+def check_human(rows: list[dict]) -> list[str]:
+    errs = []
+    c = Counter(r["domain"] for r in rows)
+    for d in _corpus.DOMAINS:
+        if c[d] != _corpus.PER_DOMAIN:
+            errs.append(f"{d}: {c[d]} rows, expected {_corpus.PER_DOMAIN}")
+    if c["toefl"] != 91:
+        errs.append(f"toefl: {c['toefl']} rows, expected 91")
+    if len({r["id"] for r in rows}) != len(rows):
+        errs.append("duplicate ids")
+    for r in rows:
+        if r["words"] < _corpus.MIN_WORDS[r["domain"]] or r["words"] > _corpus.MAX_WORDS:
+            errs.append(f"{r['id']}: {r['words']} words")
+    return errs
+
+
+def cmd_corpus(args: argparse.Namespace) -> int:
+    path = data_dir() / "human.jsonl"
+    if not args.check:
+        write_jsonl(path, list(_corpus.build(data_dir() / "raw")))
+    rows = read_jsonl(path)
+    errs = check_human(rows)
+    for e in errs:
+        print(f"error: {e}", file=sys.stderr)
+    if args.json:
+        stats = {d: sorted(r["words"] for r in rows if r["domain"] == d) for d in _corpus.DOMAINS + _corpus.EXTRA}
+        print(json.dumps({d: {"n": len(v), "median_words": v[len(v) // 2] if v else None} for d, v in stats.items()}))
+    return 1 if errs else 0
+
+
+def _run_pool(jobs: list[dict], fn: Callable[[dict], dict | None], out: Path, workers: int) -> tuple[int, int]:
+    """Run fn over jobs in threads, appending each result row to `out` as it lands (resumable)."""
+    ok = fail = 0
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("a") as f, ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(fn, j): j for j in jobs}
+        for fut in as_completed(futs):
+            try:
+                row = fut.result()
+            except Exception as e:  # noqa: BLE001 - one failed call must not stop the batch
+                print(f"error: {futs[fut]['id']}: {e}", file=sys.stderr)
+                fail += 1
+                continue
+            if row is not None:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                f.flush()
+                ok += 1
+    return ok, fail
+
+
+def cmd_briefs(args: argparse.Namespace) -> int:
+    human = [r for r in read_jsonl(data_dir() / "human.jsonl") if r["domain"] in _corpus.DOMAINS]
+    out = data_dir() / "briefs.jsonl"
+    done = {r["id"] for r in read_jsonl(out)}
+    todo = [r for r in human if r["id"] not in done][: args.limit]
+
+    def one(r: dict) -> dict:
+        res = _generate.complete(_generate.BRIEF_MODEL, _generate.brief_prompt(r), max_tokens=200)
+        return {"id": r["id"], "brief": " ".join(res["text"].split()), "model": res["model"]}
+
+    ok, fail = _run_pool(todo, one, out, args.workers)
+    if ok or fail:
+        print(json.dumps({"briefs_added": ok, "failed": fail, "total": len(done) + ok}))
+    return 1 if fail else 0
+
+
+def gen_jobs(models: list[str]) -> list[dict]:
+    """One job per (human doc, generator) not yet in data/ai.jsonl."""
+    human = {r["id"]: r for r in read_jsonl(data_dir() / "human.jsonl")}
+    briefs = {r["id"]: r["brief"] for r in read_jsonl(data_dir() / "briefs.jsonl")}
+    done = {r["id"] for r in read_jsonl(data_dir() / "ai.jsonl")}
+    jobs = []
+    for hid, brief in sorted(briefs.items()):
+        for m in models:
+            jid = f"{hid}|{m}"
+            if jid not in done:
+                jobs.append({"id": jid, "human_id": hid, "generator": m,
+                             "domain": human[hid]["domain"],
+                             "prompt": _generate.generation_prompt(human[hid], brief)})
+    return jobs
+
+
+def cmd_generate(args: argparse.Namespace) -> int:
+    models = args.models.split(",") if args.models else list(_generate.API_GENERATORS)
+    allowed = set(_generate.API_GENERATORS) | (set(_generate.GPU_GENERATORS) if args.prompts else set())
+    unknown = set(models) - allowed
+    if unknown:
+        print(f"error: not a generator for this mode: {sorted(unknown)}", file=sys.stderr)
+        return 2
+    jobs = gen_jobs(models)[: args.limit]
+    if args.prompts:
+        for j in jobs:
+            print(json.dumps(j, ensure_ascii=False))
+        return 0
+
+    def one(j: dict) -> dict:
+        res = _generate.complete(j["generator"], j["prompt"])
+        text = _generate.clean_generation(res["text"])
+        return {**j, "model_reported": res["model"], "finish_reason": res["finish_reason"],
+                "raw": res["text"], "text": text, "words": words(text)}
+
+    ok, fail = _run_pool(jobs, one, data_dir() / "ai.jsonl", args.workers)
+    if ok or fail:
+        print(json.dumps({"generated": ok, "failed": fail}))
+    return 1 if fail else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="detbench", description=__doc__)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("fetch", help="download raw human sources into data/raw").set_defaults(fn=cmd_fetch)
+    c = sub.add_parser("corpus", help="build data/human.jsonl (or --check it)")
+    c.add_argument("--check", action="store_true", help="only validate the existing file")
+    c.add_argument("--json", action="store_true", help="print per-domain counts and median length")
+    c.set_defaults(fn=cmd_corpus)
+    b = sub.add_parser("briefs", help="one-sentence content brief per human doc -> data/briefs.jsonl")
+    b.add_argument("--limit", type=int, default=None)
+    b.add_argument("--workers", type=int, default=6)
+    b.set_defaults(fn=cmd_briefs)
+    g = sub.add_parser("generate", help="AI counterparts from API generators -> data/ai.jsonl (resumable)")
+    g.add_argument("--models", help=f"comma list, default all of {','.join(_generate.API_GENERATORS)}")
+    g.add_argument("--limit", type=int, default=None)
+    g.add_argument("--workers", type=int, default=6)
+    g.add_argument("--prompts", action="store_true",
+                   help="print pending jobs as JSONL instead of running (also for GPU_GENERATORS, run by gpu_generate.py)")
+    g.set_defaults(fn=cmd_generate)
+    args = p.parse_args(argv)
+    return int(args.fn(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

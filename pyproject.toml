@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "detbench"
+version = "0.1.0"
+description = "Benchmark of open-source detectors of AI-generated text on 2026 generators"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas", "pyarrow", "requests"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "mypy", "ruff"]
+gpu = ["torch", "transformers", "accelerate"]
+
+[project.scripts]
+detbench = "detbench._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["detbench"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.mypy]
+ignore_missing_imports = true
