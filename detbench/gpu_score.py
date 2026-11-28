@@ -95,7 +95,7 @@ def desklib_scorer() -> Callable[[str], dict[str, float]]:
             super().__init__(config)
             self.model = AutoModel.from_config(config)
             self.classifier = nn.Linear(config.hidden_size, 1)
-            self.init_weights()
+            self.post_init()  # model card: init_weights(), renamed in transformers 5
 
         def forward(self, input_ids, attention_mask=None):  # type: ignore[no-untyped-def]
             h = self.model(input_ids, attention_mask=attention_mask)[0]
