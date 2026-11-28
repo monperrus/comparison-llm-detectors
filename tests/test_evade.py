@@ -83,6 +83,7 @@ def test_parse_yes_no() -> None:
     assert _evade.parse_yes_no("Answer: Yes") is True
     assert _evade.parse_yes_no("maybe") is None
     assert _evade.parse_yes_no("NOTHING") is None
+    assert _evade.parse_yes_no("The text has no headings and covers the brief. YES") is True
 
 
 def test_check_items_and_bounds() -> None:

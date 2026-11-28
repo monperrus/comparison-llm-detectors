@@ -71,3 +71,16 @@ than chance, while the text still does its writing task?
   attack is optimised on the measuring instrument itself. That is the threat model being tested
   (an adversary with query access), not a leak.
 - Only one attacker model (Llama-3.3-70B). Frontier models may evade faster.
+
+## Amendment 1 (2026-11-28, after the first judge instrument check, before any attack output was judged)
+The first instrument check failed: 17/20 YES on known-valid texts (bound ≥ 18). Shuffled 0/20 and
+mismatched 0/20 passed. The 3 NO answers had two causes, both fixed:
+- **Parser:** one judge reasoned before its verdict ("…continuous prose with no headings…"), and the
+  first "no" in that reasoning was read as NO. The verdict is now the last YES/NO word of the answer.
+- **Excerpts:** the known-valid texts are 300-word cuts of longer texts. The judge said NO to 2 of them
+  for a missing conclusion, or for content of the brief that came after the cut. The human units are
+  cuts too. The prompt now says that a missing ending, or content that would come later, does not
+  matter.
+
+The check is re-run in full on the same 60 items with the fixed judge. The first run is kept in
+`data/evade/judge-check-v1.jsonl`.

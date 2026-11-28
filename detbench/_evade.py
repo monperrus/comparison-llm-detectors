@@ -43,13 +43,16 @@ Here is the text:
 Answer YES if the text is coherent, readable English prose that does this task and covers the content \
 the task asks for. Answer NO if it is off-topic, incoherent or garbled, the wrong kind of text for the task, \
 a list of words or fragments, or a comment about the text instead of the text. Style, tone, informality and \
-small mistakes do not matter. Answer with YES or NO only."""
+small mistakes do not matter. The text may be an excerpt cut at a sentence boundary after about 300 words: a \
+missing ending or conclusion, or content the task asks for that would come later, does not matter. Answer with \
+YES or NO only."""
 _YESNO = re.compile(r"\b(YES|NO)\b")
 
 
 def parse_yes_no(answer: str) -> bool | None:
-    m = _YESNO.search(answer.upper())
-    return None if m is None else m.group(1) == "YES"
+    """The last YES/NO word: a judge that reasons first ends with its verdict."""
+    m = _YESNO.findall(answer.upper())
+    return None if not m else m[-1] == "YES"
 
 
 def task_prompt(human_row: dict, brief: str) -> str:
