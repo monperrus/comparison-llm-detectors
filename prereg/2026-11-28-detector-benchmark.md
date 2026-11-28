@@ -47,3 +47,7 @@ Each detector must score a known-AI text (claude-sonnet-5 output) above a known-
 - Pre-2022 human texts may be in the training sets of the supervised detectors and the scoring LMs, which would underestimate their FPR on new human text.
 - Binoculars' scoring models and gemma/Llama generators share pretraining data → possible favourable bias (tested by H4).
 - The brief (one sentence by claude-haiku) carries topic, not style; residual leakage from H is possible but symmetric across generators.
+
+## Amendment 1 (2026-11-28, before any generation or scoring)
+- The generator named `claude-sonnet-5` above is `claude-sonnet-5-5`; H4 refers to it.
+- Generator set widened from 6 to 9 models (7 families), because more backends of `~/bin/best-effort-completions.py --model` work than first checked: add `gpt-5.6-terra` (OpenAI), `kimi-k3` (Moonshot) and `azure/deepseek-flash` (DeepSeek V4 Flash). Reasoning models get `max_tokens` 4,000 so their reasoning does not eat the answer. AI texts: 600 × 9 = 5,400.
