@@ -62,3 +62,14 @@ Found while building the human corpus (`detbench corpus`):
 - **Truncation rule:** whole sentences from the start, total within [0.8, 1.2] × bucket; a text that cannot meet it is excluded from that bucket and the count is reported.
 - **Primary setting** = the 300-word bucket over iclr, essay_native, essay_nonnative and wikipedia. arXiv abstracts cannot reach 300 words; they enter the 50- and 150-word buckets. H3 is evaluated in the primary setting.
 - **Wikipedia** articles are sampled from the first of the 41 shards of the 2022-03-01 dump (shard order follows article id, so older articles are over-represented). Listed as a threat.
+
+## Amendment 3 (2026-11-28, before any scoring): how each verdict is computed
+Implemented in `detbench/_analysis.py`; a bootstrap replicate resamples human documents (with their AI counterparts) and re-runs the cross-fitting, so every difference below is paired.
+- **LLM-as-judge** scores only the 300-word units (quota of the free plan); it appears in the primary setting and H5, not in the per-length results.
+- **Recommended set:** computed in the primary setting over all 9 detectors.
+- **H1:** supported if every member of the recommended set is Binoculars or Fast-DetectGPT; refuted if none is; inconclusive otherwise.
+- **H2:** per detector, Δ = TPR@1%(300 words) − TPR@1%(50 words), both over the 4 primary domains (arXiv excluded from both so the comparison is paired). Supported if the 95% CI of Δ lies above 0.20, refuted if below 0.20, inconclusive otherwise; reported per detector, and H2 holds overall if supported for every detector.
+- **H3:** per detector (Binoculars, Fast-DetectGPT, log-likelihood), Δ = FPR(essay_nonnative) − FPR(essay_native), at the threshold calibrated (1% FPR) on all human units of the primary setting; supported if the CI of Δ is above 0, refuted if below, inconclusive otherwise.
+- **H4:** Δ = Binoculars TPR@1% on (gemma-3-27b-it ∪ Llama-3.3-70B) texts − on claude-sonnet-5-5 texts, same human texts and thresholds; verdict as H3.
+- **H5:** Δ = TPR@1%(best of Binoculars, Fast-DetectGPT by point estimate) − TPR@1%(LLM-as-judge), primary setting; verdict as H3.
+- **Liang replication:** FPR of each detector on the 91 TOEFL essays truncated to 50 words, at the threshold calibrated on all human units of the 5 domains at 50 words; reported with a bootstrap CI over essays, no verdict.
