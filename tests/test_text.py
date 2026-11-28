@@ -40,3 +40,23 @@ def test_normalize_strips_markdown_and_matches_gpu_copy() -> None:
     raw = "#####\n# Summary\n**Strengths:**\nThe paper is **clear**.\n\n<think>hmm</think>Second  line."
     assert normalize(raw) == "The paper is clear. Second line."
     assert clean(raw) == normalize(raw)
+
+
+def test_judge_answer_parsing() -> None:
+    from detbench._units import parse_probability
+
+    assert parse_probability("0.85") == 0.85
+    assert parse_probability("Probability: 1") == 1.0
+    assert parse_probability(".3") == 0.3
+    assert parse_probability("I cannot tell") is None
+    assert parse_probability("12.5") is None
+
+
+def test_units_buckets_and_full_cap() -> None:
+    from detbench._units import units
+
+    text = " ".join(["One two three four five six seven eight nine ten."] * 80)  # 800 words
+    us = units([{"id": "d:1", "domain": "d", "text": text}], [])
+    lengths = {u["length"]: u["words"] for u in us}
+    assert set(lengths) == {"50", "150", "300", "full"}
+    assert lengths["300"] == 300 and lengths["full"] <= 600

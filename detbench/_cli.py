@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from . import _corpus, _generate
+from . import _corpus, _generate, _units
 from ._text import words
 
 
@@ -148,6 +148,60 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 1 if fail else 0
 
 
+GPU_DETECTORS = ("binoculars", "fastdetectgpt", "loglik", "logrank", "desklib", "superannotate", "radar",
+                 "roberta_openai")
+JUDGE = "llm_judge"
+
+
+def cmd_units(args: argparse.Namespace) -> int:
+    us = _units.units(read_jsonl(data_dir() / "human.jsonl"), read_jsonl(data_dir() / "ai.jsonl"))
+    write_jsonl(data_dir() / "units.jsonl", [{k: v for k, v in u.items() if k != "text"} for u in us])
+    texts = {u["sha"]: u["text"] for u in us}
+    write_jsonl(data_dir() / "texts.jsonl", [{"sha": s, "text": t} for s, t in sorted(texts.items())])
+    if args.json:
+        c = Counter((u["label"], u["length"]) for u in us)
+        print(json.dumps({"units": len(us), "texts": len(texts),
+                          "by_label_length": {f"{lab}@{n}": k for (lab, n), k in sorted(c.items())}}))
+    return 0
+
+
+def cmd_judge(args: argparse.Namespace) -> int:
+    us = [u for u in read_jsonl(data_dir() / "units.jsonl") if u["length"] in args.lengths.split(",")]
+    texts = {r["sha"]: r["text"] for r in read_jsonl(data_dir() / "texts.jsonl")}
+    out = data_dir() / "scores-judge.jsonl"
+    done = {r["sha"] for r in read_jsonl(out)}
+    todo = sorted({u["sha"] for u in us} - done)[: args.limit]
+
+    def one(j: dict) -> dict:
+        res = _generate.complete(_units.JUDGE_MODEL, _units.JUDGE_PROMPT.format(text=texts[j["id"]]), max_tokens=20)
+        p = _units.parse_probability(res["text"])
+        if p is None:
+            raise _generate.LLMError(f"unparsable judge answer {res['text']!r}")
+        return {"sha": j["id"], "detector": JUDGE, "score": p, "answer": res["text"], "model": res["model"]}
+
+    ok, fail = _run_pool([{"id": s} for s in todo], one, out, args.workers)
+    if ok or fail:
+        print(json.dumps({"judged": ok, "failed": fail}))
+    return 1 if fail else 0
+
+
+def cmd_score(args: argparse.Namespace) -> int:
+    """--check: every unit has a score for every detector (judge: only its lengths)."""
+    us = read_jsonl(data_dir() / "units.jsonl")
+    have = {(r["sha"], r["detector"]) for f in ("scores-gpu.jsonl", "scores-judge.jsonl")
+            for r in read_jsonl(data_dir() / f)}
+    missing: Counter[str] = Counter()
+    for u in us:
+        for d in GPU_DETECTORS:
+            if (u["sha"], d) not in have:
+                missing[d] += 1
+        if u["length"] in args.judge_lengths.split(",") and (u["sha"], JUDGE) not in have:
+            missing[JUDGE] += 1
+    for d, n in sorted(missing.items()):
+        print(f"missing: {d}: {n} units", file=sys.stderr)
+    return 1 if missing else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -167,6 +221,18 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--prompts", action="store_true",
                    help="print pending jobs as JSONL instead of running (also for GPU_GENERATORS, run by gpu_generate.py)")
     g.set_defaults(fn=cmd_generate)
+    u = sub.add_parser("units", help="texts x length buckets -> data/units.jsonl + data/texts.jsonl")
+    u.add_argument("--json", action="store_true", help="print counts")
+    u.set_defaults(fn=cmd_units)
+    j = sub.add_parser("judge", help="LLM-as-judge scores -> data/scores-judge.jsonl (resumable)")
+    j.add_argument("--lengths", default="300", help="comma list of unit lengths to judge (default 300)")
+    j.add_argument("--limit", type=int, default=None)
+    j.add_argument("--workers", type=int, default=8)
+    j.set_defaults(fn=cmd_judge)
+    s = sub.add_parser("score", help="check score completeness (--check); GPU scores come from gpu_score.py")
+    s.add_argument("--check", action="store_true", required=True)
+    s.add_argument("--judge-lengths", default="300")
+    s.set_defaults(fn=cmd_score)
     args = p.parse_args(argv)
     return int(args.fn(args))
 
