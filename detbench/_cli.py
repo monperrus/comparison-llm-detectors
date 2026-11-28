@@ -164,7 +164,8 @@ JUDGE = "llm_judge"
 
 
 def cmd_units(args: argparse.Namespace) -> int:
-    us = _units.units(read_jsonl(data_dir() / "human.jsonl"), read_jsonl(data_dir() / "ai.jsonl"))
+    ai = read_jsonl(data_dir() / "ai.jsonl") + read_jsonl(data_dir() / "ai-gpu.jsonl")  # API + gpu1 generators
+    us = _units.units(read_jsonl(data_dir() / "human.jsonl"), ai)
     write_jsonl(data_dir() / "units.jsonl", [{k: v for k, v in u.items() if k != "text"} for u in us])
     texts = {u["sha"]: u["text"] for u in us}
     write_jsonl(data_dir() / "texts.jsonl", [{"sha": s, "text": t} for s, t in sorted(texts.items())])
