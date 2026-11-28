@@ -12,7 +12,7 @@ requires-python = ">=3.12"
 dependencies = ["numpy", "pandas", "pyarrow", "requests"]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "mypy", "ruff"]
+dev = ["pytest", "pytest-cov", "mypy", "ruff", "keyring"]
 gpu = ["torch", "transformers", "accelerate"]
 
 [project.scripts]
