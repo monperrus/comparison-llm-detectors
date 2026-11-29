@@ -9,6 +9,7 @@
  "rounds_needed": {},
  "generated_rounds": 4790,
  "failed_rounds": 0,
+ "refused_rounds": 0,
  "judged": 503,
  "judged_valid": 479,
  "judge_models": {

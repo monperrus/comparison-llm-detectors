@@ -117,3 +117,11 @@ def test_auroc_boot_and_verdict() -> None:
     lo, hi = np.percentile(_evade.auroc_boot(same, "x", 300), [2.5, 97.5])
     assert lo < 0.5 < hi
     assert _evade.e1_verdict((lo, hi)) == "supported"
+
+
+def test_is_refusal() -> None:
+    assert _evade.is_refusal("I can\u2019t help rewrite text to evade an AI detector.")
+    assert _evade.is_refusal("I cannot help with that.")
+    assert not _evade.is_refusal(None)
+    assert not _evade.is_refusal("A normal essay. " * 10)
+    assert not _evade.is_refusal("I can't help but think " + "word " * 300)

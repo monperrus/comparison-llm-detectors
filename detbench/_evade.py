@@ -49,6 +49,14 @@ YES or NO only."""
 _YESNO = re.compile(r"\b(YES|NO)\b")
 
 
+def is_refusal(raw: str | None) -> bool:
+    """Prereg amendment 3: an answer under 240 words that says it can't/cannot help."""
+    if not raw or len(raw.split()) >= 240:
+        return False
+    low = raw.lower().replace("\u2019", "'")
+    return "can't help" in low or "cannot help" in low
+
+
 def parse_yes_no(answer: str) -> bool | None:
     """The last YES/NO word: a judge that reasons first ends with its verdict."""
     m = _YESNO.findall(answer.upper())

@@ -57,6 +57,7 @@ def build(data: Path, out: Path, exp: str = "evade", n_boot: int = 10_000) -> di
         "evaded": len(evaded), "evasion_rate": len(evaded) / len(finals),
         "rounds_needed": {str(k): v for k, v in sorted(n_rounds.items())},
         "generated_rounds": len(gen), "failed_rounds": sum(r["text"] is None for r in gen),
+        "refused_rounds": sum(r["text"] is None and _evade.is_refusal(r.get("raw")) for r in gen),
         "judged": len(validity), "judged_valid": sum(v["valid"] for v in validity),
         "judge_models": dict(Counter(v["model"] for v in validity)),
         "valid_by_judge_model": {m: sum(v["valid"] for v in validity if v["model"] == m)
@@ -81,7 +82,7 @@ def markdown(s: dict) -> str:
          f"against {s['n_human']} human texts."), "",
          (f"- Evaded (desklib <= target, judged valid): {s['evaded']}/{s['n_units']} "
          f"({_pct(s['evasion_rate'])}%); rounds needed: {s['rounds_needed']}"),
-         (f"- Rewrites generated: {s['generated_rounds']}, of wrong length: {s['failed_rounds']}; validity judge: "
+         (f"- Rewrites generated: {s['generated_rounds']}, of wrong length: {s['failed_rounds']} (refusals: {s['refused_rounds']}); validity judge: "
          f"{s['judged_valid']}/{s['judged']} judged valid ({s['judge_models']})"),
          f"- **{s['hypothesis']} (desklib no better than chance): {s['verdict']}**", "",
          "| detector | AUROC before | AUROC after [95% CI] | TPR@1% before | TPR@1% after [95% CI] |",
