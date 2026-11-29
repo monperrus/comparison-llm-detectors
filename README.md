@@ -56,3 +56,15 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
   1.4% Binoculars, 5.8% desklib and SuperAnnotate, 13% OpenAI RoBERTa. On ELLIPSE essays (H3) no
   zero-shot FPR gap was found.
 - RADAR was excluded: it failed the pre-registered instrument check.
+
+## Evasion by black-box prompting (2026-11-29)
+
+[`results/evasion.md`](results/evasion.md), pre-registered in
+[`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md).
+Llama-3.3-70B rewrote its 479 texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming
+for the human median score (0.040).
+
+- 0/479 texts evaded. The best score any text reached was 0.9977, and desklib's AUROC stayed 1.000 (E1
+  refuted). The rewrites change register ("I've been thinking a lot…") but are still caught. Fast-DetectGPT
+  and Binoculars, which the attacker never queried, also stay at AUROC 1.000.
+- A rerun with gpt-5.6-terra as the attacker (amendment 2) is in progress.

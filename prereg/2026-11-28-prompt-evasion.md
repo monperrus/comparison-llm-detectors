@@ -106,3 +106,12 @@ attacker runs the same experiment:
 
 Code: `detbench evade api-loop` (`detbench/_evade_api.py`); outputs under `data/evade-terra/` and
 `results/evasion-terra.md`.
+
+## Amendment 3 (2026-11-29, during round 1 of the gpt-5.6-terra run, after 62 rewrites)
+gpt-5.6-terra refuses some rewrites ("I can't help rewrite text to evade an AI detector."): 22 of the
+first 62. A refusal is shorter than 240 words, so the unit-text rule already makes it a failed round.
+This is kept, not changed mid-run:
+- A refusal counts as one of the unit's 10 rounds.
+- In later prompts it appears in the score history as "failed (wrong length)".
+- The report gives the number of refused rounds. A refusal is an answer under 240 words that
+  contains "can't help" or "cannot help".

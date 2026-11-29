@@ -1,0 +1,149 @@
+{
+ "attacker": "Llama-3.3-70B",
+ "hypothesis": "E1",
+ "n_units": 479,
+ "n_human": 478,
+ "target": 0.03970644064247608,
+ "evaded": 0,
+ "evasion_rate": 0.0,
+ "rounds_needed": {},
+ "generated_rounds": 4790,
+ "failed_rounds": 0,
+ "judged": 503,
+ "judged_valid": 479,
+ "judge_models": {
+  "claude-sonnet-5-5": 151,
+  "gpt-5.6-terra": 172,
+  "composer-2.5": 180
+ },
+ "valid_by_judge_model": {
+  "claude-sonnet-5-5": 147,
+  "composer-2.5": 175,
+  "gpt-5.6-terra": 157
+ },
+ "detectors": {
+  "desklib": {
+   "tpr": 1.0,
+   "fpr": 0.010460251046025104,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "fastdetectgpt": {
+   "tpr": 1.0,
+   "fpr": 0.012552301255230125,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "binoculars": {
+   "tpr": 1.0,
+   "fpr": 0.014644351464435146,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "superannotate": {
+   "tpr": 0.7076359832635983,
+   "fpr": 0.012552301255230124,
+   "auroc": 0.9901118962972022,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    0.9816431819076219,
+    0.9967500577292316
+   ],
+   "tpr_ci": [
+    0.004166666666666667,
+    0.9707989767559744
+   ]
+  }
+ },
+ "before": {
+  "desklib": {
+   "tpr": 1.0,
+   "fpr": 0.010460251046025104,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "fastdetectgpt": {
+   "tpr": 1.0,
+   "fpr": 0.012552301255230125,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "binoculars": {
+   "tpr": 1.0,
+   "fpr": 0.014644351464435146,
+   "auroc": 1.0,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    1.0,
+    1.0
+   ],
+   "tpr_ci": [
+    1.0,
+    1.0
+   ]
+  },
+  "superannotate": {
+   "tpr": 0.8370990237099024,
+   "fpr": 0.012552301255230124,
+   "auroc": 0.9917802954202007,
+   "n_human": 478,
+   "n_ai": 479,
+   "auroc_ci": [
+    0.9835857443562107,
+    0.9981492080333716
+   ],
+   "tpr_ci": [
+    0.0021008403361344537,
+    0.9937412831241283
+   ]
+  }
+ },
+ "verdict": "refuted"
+}
