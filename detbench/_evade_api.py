@@ -73,6 +73,8 @@ def _run(cmd: list[str]) -> str:
 def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: int = 30, limit: int = 3600) -> None:
     """Upload the loop files, score the new rounds with desklib on gpu1 (detached), fetch scores back."""
     _run([sys.executable, str(START_GPU1)])
+    # the contents API answers 500 to a put into a missing directory; mkdir fails harmlessly if it exists
+    subprocess.run([*GPU1_FILES, "mkdir", remote_dir], capture_output=True, check=False)
     for f in ("rounds.jsonl", "scores.jsonl"):
         _run([*GPU1_FILES, "put", str(d / f), f"{remote_dir}/{f}"])
     marker = f"{remote_dir}/scored-{rnd}.done"
