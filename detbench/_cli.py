@@ -260,12 +260,12 @@ def cmd_evade_judge_check(args: argparse.Namespace) -> int:
 
 
 def cmd_evade_finals(args: argparse.Namespace) -> int:
-    d = data_dir() / "evade"
-    if not _evade.check_passes(read_jsonl(d / "judge-check.jsonl"))["pass"]:
+    base, d = data_dir() / "evade", data_dir() / args.exp
+    if not _evade.check_passes(read_jsonl(base / "judge-check.jsonl"))["pass"]:
         print("error: the validity judge has not passed its instrument check (detbench evade judge-check)",
               file=sys.stderr)
         return 1
-    job_rows = {j["id"]: j for j in read_jsonl(d / "jobs.jsonl")}
+    job_rows = {j["id"]: j for j in read_jsonl(base / "jobs.jsonl")}
     rounds, scores = _evade.read_state(d / "loop")
     cache_f = d / "validity.jsonl"
     cache = {(r["id"], r["round"]): r["valid"] for r in read_jsonl(cache_f)}
@@ -307,9 +307,17 @@ def cmd_evade_finals(args: argparse.Namespace) -> int:
 def cmd_evade_report(args: argparse.Namespace) -> int:
     from . import _report_evade
 
-    summary = _report_evade.build(data_dir(), Path(args.out), n_boot=args.n_boot)
+    summary = _report_evade.build(data_dir(), Path(args.out), exp=args.exp, n_boot=args.n_boot)
     if args.json:
-        print(json.dumps({"E1": summary["E1"], "desklib_auroc": summary["detectors"]["desklib"]["auroc"]}))
+        print(json.dumps({summary["hypothesis"]: summary["verdict"],
+                          "desklib_auroc": summary["detectors"]["desklib"]["auroc"]}))
+    return 0
+
+
+def cmd_evade_api_loop(args: argparse.Namespace) -> int:
+    from . import _evade_api
+
+    _evade_api.run(data_dir(), args.exp, args.attacker, args.rounds, args.workers)
     return 0
 
 
@@ -358,15 +366,23 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_judge_check)
-    x = es.add_parser("finals", help="final text per unit (validity judge) from data/evade/loop/")
+    x = es.add_parser("finals", help="final text per unit (validity judge) from data/EXP/loop/")
+    x.add_argument("--exp", default="evade", help="experiment directory under data/ (default evade)")
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_finals)
-    x = es.add_parser("report", help="results/evasion.md + results/evasion.json")
+    x = es.add_parser("report", help="results/evasion[-terra].md + .json")
+    x.add_argument("--exp", default="evade", help="experiment directory under data/ (default evade)")
     x.add_argument("--out", default="results")
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_report)
+    x = es.add_parser("api-loop", help="evasion loop with an API attacker; desklib scoring on gpu1 (amendment 2)")
+    x.add_argument("--exp", default="evade-terra")
+    x.add_argument("--attacker", default="gpt-5.6-terra")
+    x.add_argument("--rounds", type=int, default=10)
+    x.add_argument("--workers", type=int, default=8)
+    x.set_defaults(fn=cmd_evade_api_loop)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

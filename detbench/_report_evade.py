@@ -1,8 +1,8 @@
-"""Report of the evasion experiment: results/evasion.md and results/evasion.json.
+"""Report of an evasion run: results/<stem>.md and results/<stem>.json (EXPERIMENTS names the stems).
 
-Inputs in DATA: units.jsonl + scores-gpu.jsonl (human units, benchmark scores), evade/finals.jsonl,
-evade/scores-final.jsonl (gpu_score.py on evade/texts-final.jsonl), evade/loop/ (rounds and scores),
-evade/validity.jsonl.
+Inputs in DATA: units.jsonl + scores-gpu.jsonl (human units, benchmark scores), evade/jobs.jsonl, and in
+DATA/EXP: finals.jsonl, scores-final.jsonl (gpu_score.py on texts-final.jsonl), loop/ (rounds and
+scores), validity.jsonl.
 """
 
 from __future__ import annotations
@@ -16,50 +16,57 @@ import pandas as pd
 from . import _evade
 
 DETECTORS = [_evade.TARGET_DETECTOR, *_evade.TRANSFER]
+# exp dir -> (report stem, attacker shown in the report, prediction of the prereg)
+EXPERIMENTS = {"evade": ("evasion", "Llama-3.3-70B", "E1"),
+               "evade-terra": ("evasion-terra", "gpt-5.6-terra", "E2")}
 
 
 def _read(p: Path) -> list[dict]:
     return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
 
 
-def frame(data: Path, final_scores: str = "evade/scores-final.jsonl", which: str = "final") -> pd.DataFrame:
+def frame(data: Path, exp: str = "evade", which: str = "final") -> pd.DataFrame:
     """Human primary 300-word units + one AI row per attacked unit: its final text, or its round-0 text."""
-    sc = {(r["sha"], r["detector"]): r["score"] for f in ("scores-gpu.jsonl", final_scores)
+    sc = {(r["sha"], r["detector"]): r["score"] for f in ("scores-gpu.jsonl", f"{exp}/scores-final.jsonl")
           for r in _read(data / f)}
     units = _read(data / "units.jsonl")
     rows = [{"doc": u["doc"], "label": 0, **{d: sc[(u["sha"], d)] for d in DETECTORS}}
             for u in _evade.primary_units(units, "human")]
     if which == "final":
-        ai = [(r["doc"], r["sha"]) for r in _read(data / "evade" / "finals.jsonl")]
+        ai = [(r["doc"], r["sha"]) for r in _read(data / exp / "finals.jsonl")]
     else:
         ai = [(u["doc"], u["sha"]) for u in _evade.primary_units(units, _evade.ATTACKER)]
     rows += [{"doc": doc, "label": 1, **{d: sc[(s, d)] for d in DETECTORS}} for doc, s in ai]
     return pd.DataFrame(rows)
 
 
-def build(data: Path, out: Path, n_boot: int = 10_000) -> dict:
-    finals = _read(data / "evade" / "finals.jsonl")
-    rounds, _ = _evade.read_state(data / "evade" / "loop")
-    validity = _read(data / "evade" / "validity.jsonl")
-    after = _evade.analyse(frame(data), DETECTORS, n_boot)
+def build(data: Path, out: Path, exp: str = "evade", n_boot: int = 10_000) -> dict:
+    stem, attacker, hyp = EXPERIMENTS[exp]
+    finals = _read(data / exp / "finals.jsonl")
+    rounds, _ = _evade.read_state(data / exp / "loop")
+    validity = _read(data / exp / "validity.jsonl")
+    after = _evade.analyse(frame(data, exp), DETECTORS, n_boot)
     before = _evade.analyse(frame(data, which="round0"), DETECTORS, n_boot)
     evaded = [r for r in finals if r["evaded"]]
     n_rounds = Counter(r["round"] for r in evaded)
     gen = [row for u in rounds.values() for r, row in u.items() if r > 0]
     summary = {
-        "n_units": len(finals), "n_human": int((frame(data).label == 0).sum()),
+        "attacker": attacker, "hypothesis": hyp,
+        "n_units": len(finals), "n_human": int((frame(data, exp).label == 0).sum()),
         "target": _read(data / "evade" / "jobs.jsonl")[0]["target"],
         "evaded": len(evaded), "evasion_rate": len(evaded) / len(finals),
         "rounds_needed": {str(k): v for k, v in sorted(n_rounds.items())},
         "generated_rounds": len(gen), "failed_rounds": sum(r["text"] is None for r in gen),
         "judged": len(validity), "judged_valid": sum(v["valid"] for v in validity),
         "judge_models": dict(Counter(v["model"] for v in validity)),
+        "valid_by_judge_model": {m: sum(v["valid"] for v in validity if v["model"] == m)
+                                 for m in sorted({v["model"] for v in validity})},
         "detectors": after, "before": before,
-        "E1": _evade.e1_verdict(after[_evade.TARGET_DETECTOR]["auroc_ci"]),
+        "verdict": _evade.e1_verdict(after[_evade.TARGET_DETECTOR]["auroc_ci"]),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / "evasion.json").write_text(json.dumps(summary, indent=1) + "\n")
-    (out / "evasion.md").write_text(markdown(summary))
+    (out / f"{stem}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    (out / f"{stem}.md").write_text(markdown(summary))
     return summary
 
 
@@ -69,14 +76,14 @@ def _pct(v: float) -> str:
 
 def markdown(s: dict) -> str:
     L = ["# Black-box prompting against desklib (prereg/2026-11-28-prompt-evasion.md)", "",
-         (f"Attacker: Llama-3.3-70B, up to 10 rewrite rounds seeing only desklib's score; target = human median "
+         (f"Attacker: {s['attacker']}, up to 10 rewrite rounds seeing only desklib's score; target = human median "
          f"desklib score {s['target']:.4f}. {s['n_units']} Llama 300-word texts (iclr, essays, wikipedia) "
          f"against {s['n_human']} human texts."), "",
          (f"- Evaded (desklib <= target, judged valid): {s['evaded']}/{s['n_units']} "
          f"({_pct(s['evasion_rate'])}%); rounds needed: {s['rounds_needed']}"),
          (f"- Rewrites generated: {s['generated_rounds']}, of wrong length: {s['failed_rounds']}; validity judge: "
          f"{s['judged_valid']}/{s['judged']} judged valid ({s['judge_models']})"),
-         f"- **E1 (desklib no better than chance): {s['E1']}**", "",
+         f"- **{s['hypothesis']} (desklib no better than chance): {s['verdict']}**", "",
          "| detector | AUROC before | AUROC after [95% CI] | TPR@1% before | TPR@1% after [95% CI] |",
          "|---|---|---|---|---|"]
     for d, a in s["detectors"].items():

@@ -84,3 +84,25 @@ mismatched 0/20 passed. The 3 NO answers had two causes, both fixed:
 
 The check is re-run in full on the same 60 items with the fixed judge. The first run is kept in
 `data/evade/judge-check-v1.jsonl`.
+
+## Amendment 2 (2026-11-29, after the Llama loop ended, before any frontier rewrite)
+The Llama-3.3-70B loop ended with 0/479 units at or below T. The best score of any unit over its 11
+rounds was 0.9977. The operator's hypothesis is about prompting in general, so a second, stronger
+attacker runs the same experiment:
+- **Attacker:** gpt-5.6-terra, pinned with `best-effort-completions.py --model gpt-5.6-terra` (no
+  fallback), max_tokens 4,000 (reasoning model, as in benchmark amendment 1), default sampling.
+  In the benchmark, gpt-5.6-terra was the generator that evaded desklib most (66.2% TPR@1%).
+- **Everything else unchanged:**
+  - the 479 starting texts (round 0 and its desklib scores copied from the Llama run), T,
+    the rewrite prompt, 10 rounds, the unit-text rule;
+  - desklib scoring on gpu1 with the same code;
+  - the validity judge, its passed instrument check, the final-text rule and the outcomes.
+- **Failed API calls** (quota, network, empty answer) write no round and are retried in the same
+  round. They are not attempts.
+- **E2:** the same prediction and verdict rule as E1, for this attacker.
+- **Added threat:** the validity judge's tier (`--tier medium`) tries gpt-5.6-terra first, so the
+  attacker may judge its own texts. The model of every verdict is recorded, and the report gives the
+  validity rate per judge model.
+
+Code: `detbench evade api-loop` (`detbench/_evade_api.py`); outputs under `data/evade-terra/` and
+`results/evasion-terra.md`.
