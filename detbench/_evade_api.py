@@ -72,13 +72,13 @@ def _run(cmd: list[str]) -> str:
 
 def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: int = 30, limit: int = 3600) -> None:
     """Upload the loop files, score the new rounds with desklib on gpu1 (detached), fetch scores back."""
-    _run([sys.executable, str(START_GPU1)])
+    _run([str(START_GPU1)])  # ~/bin scripts run with their own interpreter
     # the contents API answers 500 to a put into a missing directory; mkdir fails harmlessly if it exists
     subprocess.run([*GPU1_FILES, "mkdir", remote_dir], capture_output=True, check=False)
     for f in ("rounds.jsonl", "scores.jsonl"):
         _run([*GPU1_FILES, "put", str(d / f), f"{remote_dir}/{f}"])
     marker = f"{remote_dir}/scored-{rnd}.done"
-    _run([sys.executable, str(RUN_GPU1),
+    _run([str(RUN_GPU1),
           (f"cd ~/{REMOTE} && rm -f ~/{marker} && setsid nohup sh -c 'HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python "
           f"gpu_evade.py score --jobs {jobs_remote} --dir ~/{remote_dir} && touch ~/{marker}' "
           f"> ~/{remote_dir}/score-{rnd}.log 2>&1 < /dev/null & echo started")])
