@@ -2,9 +2,12 @@
 """Upload/download files to/from the gpu1 Jupyter server via the contents API (from ASSERT-KTH/emotions-experiments, MIT).
 
 Usage:
-  gpu1_files.py put LOCAL REMOTE_PATH
+  gpu1_files.py put LOCAL REMOTE_PATH     creates the missing parent directories of REMOTE_PATH
   gpu1_files.py get REMOTE_PATH LOCAL
   gpu1_files.py rm REMOTE_PATH
+  gpu1_files.py mkdir REMOTE_PATH         with its missing parents; succeeds if it exists
+
+A failed request exits 1 with the HTTP status and the server's message on stderr.
 
 The contents-API base URL comes from env GPU1_CONTENTS_URL, else the file ~/.config/gpu1/url,
 else DEFAULT_URL. Copied from emotions-coding-agent/tools/gpu1_files.py.
@@ -15,11 +18,11 @@ from __future__ import annotations
 import base64
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import keyring
 import requests
-
 
 DEFAULT_URL = "https://gpu1.eecs.kth.se/user/monp/api/contents"
 
@@ -50,11 +53,53 @@ def hdr(tok: str) -> dict:
     return {"Authorization": f"token {tok}"}
 
 
+class Gpu1Error(Exception):
+    pass
+
+
+def _check(r: requests.Response, what: str) -> None:
+    """Raise Gpu1Error with the server's own message (the contents API puts it in JSON "message")."""
+    if r.ok:
+        return
+    try:
+        msg = r.json().get("message") or r.text
+    except ValueError:
+        msg = r.text
+    raise Gpu1Error(f"{what}: HTTP {r.status_code}: {msg.strip()[:300]}")
+
+
+def _kind(remote: str, tok: str) -> str | None:
+    """'directory', 'file', 'notebook', or None if the path does not exist."""
+    r = requests.get(f"{BASE}/{remote}", params={"content": 0}, headers=hdr(tok), timeout=60)
+    if r.status_code == 404:
+        return None
+    _check(r, f"stat {remote}")
+    return r.json()["type"]
+
+
+def _ensure_dir(remote: str, tok: str) -> None:
+    """mkdir -p: the contents API refuses (HTTP 500) to create a file or directory in a missing directory."""
+    parts = [p for p in remote.strip("/").split("/") if p]
+    for i in range(1, len(parts) + 1):
+        path = "/".join(parts[:i])
+        kind = _kind(path, tok)
+        if kind == "directory":
+            continue
+        if kind is not None:
+            raise Gpu1Error(f"mkdir {remote}: {path} exists and is a {kind}")
+        _check(requests.put(f"{BASE}/{path}", headers=hdr(tok), json={"type": "directory"}, timeout=60),
+               f"mkdir {path}")
+
+
 def put(local: str, remote: str) -> None:
     data = Path(local).read_bytes()
+    tok = token()
+    parent = remote.strip("/").rpartition("/")[0]
+    if parent:
+        _ensure_dir(parent, tok)
     r = requests.put(
         f"{BASE}/{remote}",
-        headers=hdr(token()),
+        headers=hdr(tok),
         json={
             "type": "file",
             "format": "base64",
@@ -62,14 +107,14 @@ def put(local: str, remote: str) -> None:
         },
         timeout=300,
     )
-    r.raise_for_status()
+    _check(r, f"put {remote}")
     print(f"put {local} -> {remote} ({len(data)} bytes)")
 
 
 def get(remote: str, local: str) -> None:
     # force base64: without it, text files (.json, .py) come back as plain text
     r = requests.get(f"{BASE}/{remote}", params={"type": "file", "format": "base64"}, headers=hdr(token()), timeout=300)
-    r.raise_for_status()
+    _check(r, f"get {remote}")
     body = base64.b64decode(r.json()["content"])
     Path(local).write_bytes(body)
     print(f"got {remote} -> {local} ({len(body)} bytes)")
@@ -77,29 +122,28 @@ def get(remote: str, local: str) -> None:
 
 def rm(remote: str) -> None:
     r = requests.delete(f"{BASE}/{remote}", headers=hdr(token()), timeout=60)
-    r.raise_for_status()
+    _check(r, f"rm {remote}")
     print(f"rm {remote} ({r.status_code})")
 
 
 def mkdir(remote: str) -> None:
-    r = requests.put(
-        f"{BASE}/{remote}",
-        headers=hdr(token()),
-        json={"type": "directory"},
-        timeout=60,
-    )
-    print(f"mkdir {remote} ({r.status_code})")
+    _ensure_dir(remote, token())
+
+
+def main(argv: list[str]) -> int:
+    cmds: dict[str, tuple[Callable[..., None], int]] = {"put": (put, 2), "get": (get, 2), "rm": (rm, 1),
+                                                        "mkdir": (mkdir, 1)}
+    if not argv or argv[0] not in cmds or len(argv) - 1 != cmds[argv[0]][1]:
+        print(__doc__, file=sys.stderr)
+        return 2
+    fn, _ = cmds[argv[0]]
+    try:
+        fn(*argv[1:])
+    except Gpu1Error as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1]
-    if cmd == "put":
-        put(sys.argv[2], sys.argv[3])
-    elif cmd == "get":
-        get(sys.argv[2], sys.argv[3])
-    elif cmd == "rm":
-        rm(sys.argv[2])
-    elif cmd == "mkdir":
-        mkdir(sys.argv[2])
-    else:
-        sys.exit(__doc__)
+    sys.exit(main(sys.argv[1:]))
