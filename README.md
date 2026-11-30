@@ -63,9 +63,10 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 
 ## Evasion by black-box prompting (2026-11-29)
 
-Pre-registered in [`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md). Two attackers,
-Llama-3.3-70B ([`results/evasion.md`](results/evasion.md)) and gpt-5.6-terra
-([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2), each rewrote the same 479 Llama-3.3-70B
+Pre-registered in [`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md). Three attackers,
+Llama-3.3-70B ([`results/evasion.md`](results/evasion.md)), gpt-5.6-terra
+([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2) and deepseek-v4-flash
+([`results/evasion-deepseek.md`](results/evasion-deepseek.md), amendment 4), each rewrote the same 479 Llama-3.3-70B
 texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming for the human median score
 (0.040).
 
@@ -81,3 +82,9 @@ texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming 
   Fast-DetectGPT and Binoculars catch 4.3%, SuperAnnotate 0.9%. desklib, the queried detector, falls from 100%
   to 58.6% after one rewrite, and the loop takes it to 39.1% on the same units.
 - terra refused 1,551 of its 4,430 rewrites (35%), and refused more often in later rounds.
+- deepseek-v4-flash as the attacker: 34/479 texts (7.1%) evaded (19 ICLR, 9 Wikipedia, 6 essays). desklib
+  still separates the final texts from human text (AUROC 0.857 [0.832, 0.880], E3 refuted), but at 1% FPR
+  it catches only 29.4% [20.9, 37.1] of them, fewer than after terra's attack. The never-queried detectors
+  fall less than with terra: Fast-DetectGPT 17.3%, Binoculars 12.9% (AUROC ≈0.70), SuperAnnotate 0.2%.
+  Unlike terra, deepseek needs the loop: after one rewrite desklib still catches 91.5%, Fast-DetectGPT
+  50.5% (exploratory, 468 units). deepseek refused 1 of 4,668 rewrites.
