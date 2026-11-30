@@ -77,3 +77,22 @@ def test_verdicts() -> None:
     assert im.verdicts(near_chance, high)["I2"] == "supported"
     assert im.verdicts(high, high)["I1"] == "refuted"
     assert im.verdicts(high, high)["I2"] == "refuted"
+
+
+def test_rewrite_retries_an_empty_answer_once(monkeypatch) -> None:
+    from detbench import _generate
+
+    calls = []
+
+    def fake(model, p, max_tokens=_generate.MAX_TOKENS, timeout=600):
+        calls.append(max_tokens)
+        if len(calls) < 3:
+            raise _generate.EmptyGeneration("empty content (finish_reason=length)")
+        return {"text": "ok", "model": model, "finish_reason": "stop"}
+
+    monkeypatch.setattr(_generate, "complete", fake)
+    assert im._rewrite("m", "p")["finish_reason"].startswith("empty twice")
+    assert calls == [_generate.MAX_TOKENS, _generate.RETRY_MAX_TOKENS]
+    calls.clear()
+    calls.append(0)  # next answer: empty once, then text
+    assert im._rewrite("m", "p")["text"] == "ok"

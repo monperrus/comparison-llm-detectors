@@ -254,7 +254,7 @@ def derive(data: Path, model: str) -> dict:
 
 def run_arm(data: Path, exp: str, model: str, arm: str, workers: int, max_passes: int = 50) -> None:
     """One rewrite per starting text. A failed API call writes nothing and is retried; an answer of the
-    wrong length is written with text None and is not retried (amendment 3 of the evasion prereg)."""
+    wrong length, or empty twice (`_rewrite`), is written with text None and is not retried."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     from . import gpu_evade as g
@@ -271,7 +271,7 @@ def run_arm(data: Path, exp: str, model: str, arm: str, workers: int, max_passes
             return
         fail = 0
         with out.open("a") as f, ThreadPoolExecutor(workers) as ex:
-            futs = {ex.submit(_generate.complete, model, prompt(arm, j["task"], j["text0"], rules)): j for j in todo}
+            futs = {ex.submit(_rewrite, model, prompt(arm, j["task"], j["text0"], rules)): j for j in todo}
             for fut in as_completed(futs):
                 j = futs[fut]
                 try:
@@ -290,6 +290,18 @@ def run_arm(data: Path, exp: str, model: str, arm: str, workers: int, max_passes
         if fail:
             time.sleep(min(60 * (p + 1), 900))
     raise RuntimeError(f"{arm}: texts still pending after {max_passes} passes")
+
+
+def _rewrite(model: str, p: str) -> dict:
+    """One rewrite. An empty answer gets one retry with RETRY_MAX_TOKENS; a second empty answer is a failed
+    rewrite (amendment 1, as amendment 4 of the benchmark)."""
+    try:
+        return _generate.complete(model, p)
+    except _generate.EmptyGeneration:
+        try:
+            return _generate.complete(model, p, max_tokens=_generate.RETRY_MAX_TOKENS)
+        except _generate.EmptyGeneration as e:
+            return {"text": "", "model": model, "finish_reason": f"empty twice: {e}"}
 
 
 def choose(rewrite: dict | None, is_valid: Callable[[], bool]) -> str:

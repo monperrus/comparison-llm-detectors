@@ -81,3 +81,10 @@ benchmark code. Statistic: AUROC and TPR at 1% FPR (cross-fitted) with a 95% clu
 
 Code: `detbench imitate rules | run | finals | report` (`detbench/_imitate.py`); outputs under
 `data/imitate-deepseek/` and `results/imitate-deepseek.md`.
+
+## Amendment 1 (2026-11-30, after 101 rules-arm rewrites, before any detector score or validity verdict)
+In the rules arm, 14 of the first ~115 calls returned no text: the reasoning used the whole 4,000-token
+budget (finish_reason=length). Retried at the same budget they could fail without end. As in amendment 4
+of the benchmark: an empty answer gets one retry with max_tokens 16,000; if that is empty too, the
+rewrite is failed (text None, original kept). This applies to both arms and to the units still to do;
+the 101 rewrites already written are kept.
