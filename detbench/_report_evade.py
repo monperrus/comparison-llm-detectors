@@ -19,7 +19,8 @@ from ._text import sha
 DETECTORS = [_evade.TARGET_DETECTOR, *_evade.TRANSFER]
 # exp dir -> (report stem, attacker shown in the report, prediction of the prereg)
 EXPERIMENTS = {"evade": ("evasion", "Llama-3.3-70B", "E1"),
-               "evade-terra": ("evasion-terra", "gpt-5.6-terra", "E2")}
+               "evade-terra": ("evasion-terra", "gpt-5.6-terra", "E2"),
+               "evade-deepseek": ("evasion-deepseek", "deepseek-v4-flash", "E3")}
 
 
 def _read(p: Path) -> list[dict]:

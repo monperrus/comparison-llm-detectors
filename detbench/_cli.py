@@ -304,6 +304,16 @@ def cmd_evade_finals(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evade_round1_texts(args: argparse.Namespace) -> int:
+    d = data_dir() / args.exp
+    rounds, _ = _evade.read_state(d / "loop")
+    texts = {sha(t): t for u in rounds.values() if (t := u.get(1, {}).get("text"))}
+    write_jsonl(d / "texts-round1.jsonl", [{"sha": s, "text": t} for s, t in sorted(texts.items())])
+    if args.json:
+        print(json.dumps({"round1_texts": len(texts)}))
+    return 0
+
+
 def cmd_evade_report(args: argparse.Namespace) -> int:
     from . import _report_evade
 
@@ -371,7 +381,11 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_finals)
-    x = es.add_parser("report", help="results/evasion[-terra].md + .json")
+    x = es.add_parser("round1-texts", help="data/EXP/texts-round1.jsonl: the round-1 rewrites, for gpu_score.py")
+    x.add_argument("--exp", default="evade-terra", help="experiment directory under data/ (default evade-terra)")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_round1_texts)
+    x = es.add_parser("report", help="results/evasion[-terra|-deepseek].md + .json")
     x.add_argument("--exp", default="evade", help="experiment directory under data/ (default evade)")
     x.add_argument("--out", default="results")
     x.add_argument("--n-boot", type=int, default=10_000)

@@ -31,6 +31,10 @@ tools/gpu_evade.sh JOBS DIR         # on gpu1, detached: round 0 + 10 rewrite ro
 detbench evade judge-check          # instrument check of the validity judge; silent when it passes
 detbench evade finals               # final text per unit -> data/evade/finals.jsonl, texts-final.jsonl
 detbench evade report --out results # after gpu_score.py on texts-final.jsonl -> evade/scores-final.jsonl
+# API attacker (desklib scored on gpu1), e.g. EXP=evade-deepseek, ATTACKER=azure/deepseek-flash:
+detbench evade api-loop --exp EXP --attacker ATTACKER   # data/EXP/loop/: 10 rewrite rounds
+detbench evade finals --exp EXP && detbench evade round1-texts --exp EXP
+detbench evade report --exp EXP     # after gpu_score.py on texts-final and texts-round1 -> data/EXP/scores-*.jsonl
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU

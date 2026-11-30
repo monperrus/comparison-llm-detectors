@@ -115,3 +115,20 @@ This is kept, not changed mid-run:
 - In later prompts it appears in the score history as "failed (wrong length)".
 - The report gives the number of refused rounds. A refusal is an answer under 240 words that
   contains "can't help" or "cannot help".
+
+## Amendment 4 (2026-11-30, after the gpt-5.6-terra run, before any deepseek-v4-flash rewrite)
+A third attacker, at the operator's request:
+- **Attacker:** deepseek-v4-flash, pinned with `best-effort-completions.py --model azure/deepseek-flash`
+  (Azure AI Foundry deployment `deepseek-v4-flash`, reasoning_effort high from inference-db; no
+  fallback), max_tokens 4,000, default sampling. It is the route and model of the benchmark's
+  deepseek-flash generator (desklib TPR@1% 85.6%).
+- **Everything else unchanged** from amendments 2 and 3: starting texts, T, rewrite prompt, 10 rounds,
+  unit-text rule, refusal rule, desklib scoring, validity judge, final-text rule, outcomes.
+- **E3:** the same prediction and verdict rule as E1, for this attacker.
+- **Also reported, exploratory:** the round-1 comparison of the terra report (the units whose round-1
+  rewrite has the right length, at round 0, round 1 and final, on all four detectors).
+- **Judge:** the medium tier tries DeepSeek only last, so self-judging is unlikely; the judge model of
+  every verdict is recorded.
+
+Code: `detbench evade api-loop --exp evade-deepseek --attacker azure/deepseek-flash`; outputs under
+`data/evade-deepseek/` and `results/evasion-deepseek.md`.
