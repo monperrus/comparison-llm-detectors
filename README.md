@@ -35,6 +35,11 @@ detbench evade report --out results # after gpu_score.py on texts-final.jsonl ->
 detbench evade api-loop --exp EXP --attacker ATTACKER   # data/EXP/loop/: 10 rewrite rounds
 detbench evade finals --exp EXP && detbench evade round1-texts --exp EXP
 detbench evade report --exp EXP     # after gpu_score.py on texts-final and texts-round1 -> data/EXP/scores-*.jsonl
+# a model imitates human writing from its measured tells (prereg/2026-11-30-imitate-human.md):
+detbench imitate rules              # data/imitate-deepseek/rules.json from the derive half; prints the rules
+detbench imitate run                # one rewrite per starting text, arms rules and control
+detbench imitate finals             # validity judge -> finals.jsonl, texts-final.jsonl (for gpu_score.py)
+detbench imitate report             # after gpu_score.py -> data/imitate-deepseek/scores-final.jsonl
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU

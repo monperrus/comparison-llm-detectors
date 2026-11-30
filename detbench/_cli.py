@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate."""
 
 from __future__ import annotations
 
@@ -331,6 +331,50 @@ def cmd_evade_api_loop(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_imitate_rules(args: argparse.Namespace) -> int:
+    from . import _imitate
+
+    _, model, _ = _imitate.STEM[args.exp]
+    r = _imitate.derive(data_dir(), model)
+    out = data_dir() / args.exp / "rules.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(r, indent=1) + "\n")
+    print(r["text"])
+    return 0
+
+
+def cmd_imitate_run(args: argparse.Namespace) -> int:
+    from . import _imitate
+
+    _, model, _ = _imitate.STEM[args.exp]
+    for arm in args.arms.split(","):
+        _imitate.run_arm(data_dir(), args.exp, model, arm, args.workers)
+    return 0
+
+
+def cmd_imitate_finals(args: argparse.Namespace) -> int:
+    from . import _imitate
+
+    if not _evade.check_passes(read_jsonl(data_dir() / "evade" / "judge-check.jsonl"))["pass"]:
+        print("error: the validity judge has not passed its instrument check (detbench evade judge-check)",
+              file=sys.stderr)
+        return 1
+    rows = _imitate.finals(data_dir(), args.exp, _evade.judge, args.workers)
+    if args.json:
+        print(json.dumps(dict(Counter(f"{r['arm']}:{r['source']}" for r in rows))))
+    return 0
+
+
+def cmd_imitate_report(args: argparse.Namespace) -> int:
+    from . import _imitate
+
+    s = _imitate.build(data_dir(), Path(args.out), args.exp, args.n_boot)
+    if args.json:
+        print(json.dumps({"I1": s["I1"], "I2": s["I2"],
+                          **{f"desklib_auroc_{a}": s["detectors"][a]["desklib"]["auroc"] for a in s["detectors"]}}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -397,6 +441,27 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--rounds", type=int, default=10)
     x.add_argument("--workers", type=int, default=8)
     x.set_defaults(fn=cmd_evade_api_loop)
+    im = sub.add_parser("imitate", help="a model imitates human writing from its measured tells "
+                        "(prereg/2026-11-30-imitate-human.md)").add_subparsers(dest="imitate_cmd", required=True)
+    x = im.add_parser("rules", help="derive the model's rules on the derive half -> data/EXP/rules.json; prints them")
+    x.add_argument("--exp", default="imitate-deepseek")
+    x.set_defaults(fn=cmd_imitate_rules)
+    x = im.add_parser("run", help="one rewrite per starting text and arm -> data/EXP/ARM/rewrites.jsonl")
+    x.add_argument("--exp", default="imitate-deepseek")
+    x.add_argument("--arms", default="rules,control")
+    x.add_argument("--workers", type=int, default=8)
+    x.set_defaults(fn=cmd_imitate_run)
+    x = im.add_parser("finals", help="validity judge; final text per unit and arm -> finals.jsonl, texts-final.jsonl")
+    x.add_argument("--exp", default="imitate-deepseek")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_imitate_finals)
+    x = im.add_parser("report", help="results/EXP.md + .json (after gpu_score.py on texts-final.jsonl)")
+    x.add_argument("--exp", default="imitate-deepseek")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_imitate_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 
