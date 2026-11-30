@@ -123,3 +123,23 @@ other half, 245 human vs 245 AI texts). A control arm got the same prompt withou
   land in the human range, but "vary sentence length a lot" comes out as uniformly short sentences
   (standard deviation 4.3, human 7–12), and hedges overshoot (4.1 per 100 words, human at most 1.0).
 - The shorter style costs length: 75 rules rewrites (16%) fell under 240 words and kept the original text.
+
+## Sentence-level best-of-N against desklib (2026-12-01)
+
+[`results/bestofn-deepseek.md`](results/bestofn-deepseek.md), pre-registered in
+[`prereg/2026-11-30-bestofn.md`](prereg/2026-11-30-bestofn.md). For each sentence of a starting Llama text,
+deepseek-v4-flash proposed 7 rewrites (temperature 1.2). desklib scored each candidate text, and the lowest
+score was kept if it was below the current one. The search ran up to 2 passes over the sentences and stopped
+at the human median score. A task judge and a meaning judge (instrument-checked 20/0/0) then checked each
+final text. An invalid final went back to the last valid text.
+
+- desklib at its operating point is beaten: it catches 1.9% [0.8, 4.6] of the texts at 1% FPR, down from
+  100%. Its AUROC stays at 0.652 [0.616, 0.689], so B1 (no better than chance) is refuted by its
+  pre-registered rule: the search pushes texts under the threshold, not into the human distribution.
+- Fast-DetectGPT and Binoculars, never queried, fall to chance (AUROC 0.501 and 0.497, TPR 2.3% and 1.3%).
+  SuperAnnotate, also never queried, still separates them (AUROC 0.965, TPR 47.4% [7.7, 63.5]).
+- 166/479 finals are valid and at or below the human median desklib score. The validity check had work to
+  do: 63 verdicts failed the task judge and 63 failed the meaning judge, and 42 finals went back to an
+  earlier text.
+- The price is about 11,900 rewriter calls and 83,000 desklib scores for 479 texts, all on the evaluated
+  texts themselves (white-box access to the detector's score).
