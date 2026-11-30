@@ -71,7 +71,9 @@ for the human median score (0.040).
   65/479 texts (13.6%) evaded, all ICLR reviews or Wikipedia articles, none of the essays. desklib still
   separates the final texts from human text (AUROC 0.828 [0.801, 0.854], E2 refuted), but at 1% FPR it
   catches only 43.0% [37.1, 49.2] of them, against 100% before the attack.
-- Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall to
-  AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. This is mostly terra's own writing: in
-  the benchmark, Fast-DetectGPT and Binoculars already caught under 9% of gpt-5.6-terra texts.
+- terra started from the same Llama-3.3-70B texts, which every detector caught (TPR@1% 100%, SuperAnnotate
+  83.7%). Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall
+  to AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. How much of this comes from the
+  desklib feedback and how much from terra rewriting at all is not measured; in the benchmark, Fast-DetectGPT
+  and Binoculars caught under 9% of texts terra wrote from scratch.
 - terra refused 1,551 of its 4,430 rewrites (35%), and refused more often in later rounds.
