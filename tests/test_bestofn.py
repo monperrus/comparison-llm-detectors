@@ -1,0 +1,82 @@
+"""Tests of the sentence-level best-of-N search: parsing, selection, state, final choice, judge check."""
+
+from __future__ import annotations
+
+import json
+
+from detbench import _bestofn as b
+from detbench._text import sha
+
+
+def test_parse_candidates() -> None:
+    raw = '1. First one.\n2) Second one.\n- "Third one."\n\nFirst one.\n• Fourth.\n5. Fifth.\n6. Six.\n7. Seven.\n8. Eight.'
+    c = b.parse_candidates(raw)
+    assert c[:4] == ["First one.", "Second one.", "Third one.", "Fourth."] and len(c) == 7
+
+
+def test_best_is_strictly_lower() -> None:
+    cands = [{"sha": "a"}, {"sha": "b"}, {"sha": "c"}]
+    sc = {"a": 0.5, "b": 0.2, "c": 0.2}
+    assert b.best(0.9, cands, sc)["sha"] == "b"  # tie: first
+    assert b.best(0.2, cands, sc) is None  # not strictly lower
+    assert b.best(0.9, [{"sha": "x"}], sc) is None  # unscored
+
+
+def test_final_choice_walks_back() -> None:
+    traj = [{}, {}, {}, {}]
+    seen = []
+
+    def valid(k: int) -> bool:
+        seen.append(k)
+        return k == 1
+
+    assert b.final_choice(traj, valid) == 1 and seen == [3, 2, 1]
+    assert b.final_choice(traj, lambda k: False) == 0
+    assert b.final_choice([{}], lambda k: True) == 0  # no rewrite at all
+
+
+def test_check_passes() -> None:
+    res = ([{"kind": "faithful", "valid": True}] * 18 + [{"kind": "faithful", "valid": False}] * 2
+           + [{"kind": "altered", "valid": True}] * 2 + [{"kind": "other_doc", "valid": False}] * 20)
+    assert b.check_passes(res)["pass"]
+    assert not b.check_passes(res + [{"kind": "altered", "valid": True}])["pass"]
+
+
+def _job(i: int) -> dict:
+    text = " ".join(f"Sentence number {k} has exactly ten words in it here." for k in range(1, 31))  # 300 words
+    return {"id": f"u{i}", "doc": f"d{i}", "domain": "iclr", "task": "T", "text0": text, "score0": 0.99,
+            "target": 0.04}
+
+
+def test_state_and_accept(tmp_path) -> None:
+    jobs = [_job(1), _job(2)]
+    t1 = "new text one"
+    (tmp_path / "cands.jsonl").write_text(json.dumps({"id": "u1", "step": [0, 0], "cands": [
+        {"text": t1, "sha": sha(t1)}, {"text": "other", "sha": sha("other")}]}) + "\n")
+    (tmp_path / "scores.jsonl").write_text(
+        json.dumps({"sha": sha(t1), "detector": "desklib", "score": 0.01}) + "\n"
+        + json.dumps({"sha": sha("other"), "detector": "desklib", "score": 0.5}) + "\n")
+    assert b.accept_step(jobs, tmp_path, (0, 0)) == 1
+    st = b.state(jobs, tmp_path)
+    st.pop("_scores")
+    assert st["u1"]["text"] == t1 and st["u1"]["done"] and len(st["u1"]["traj"]) == 2
+    assert not st["u2"]["done"] and st["u2"]["score"] == 0.99
+    assert b.steps_done(tmp_path) == {(0, 0)}
+
+
+def test_gen_step_keeps_only_in_bounds_candidates(tmp_path, monkeypatch) -> None:
+    from detbench import _generate
+
+    jobs = [_job(1)]
+    st = b.state(jobs, tmp_path)
+    long = "word " * 200
+
+    def fake(model, prompt, max_tokens, timeout, temperature):
+        assert temperature == b.TEMPERATURE and "Rewrite only this sentence" in prompt
+        return {"text": f"A short rewrite.\n{long.strip()}.", "model": "m"}
+
+    monkeypatch.setattr(_generate, "complete", fake)
+    assert b.gen_step(st, tmp_path, (0, 0), 1) == 0
+    row = json.loads((tmp_path / "cands.jsonl").read_text())
+    assert len(row["cands"]) == 1 and row["cands"][0]["text"].startswith("A short rewrite.")  # long one: > 360 words
+    assert b.in_bounds("w " * 240) and not b.in_bounds("w " * 239) and b.in_bounds("w " * 360)

@@ -43,9 +43,11 @@ class EmptyGeneration(LLMError):
     """The backend answered but produced no text: a generation attempt (Amendment 4)."""
 
 
-def complete(model: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600) -> dict:
-    """One chat completion; returns {'text', 'model'}; raises LLMError on failure or empty text."""
-    return _complete(["--model", model], model, prompt, max_tokens, timeout)
+def complete(model: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600,
+             temperature: float | None = None) -> dict:
+    """One chat completion; returns {'text', 'model'}; raises LLMError on failure or empty text.
+    temperature None leaves the backend's default sampling."""
+    return _complete(["--model", model], model, prompt, max_tokens, timeout, temperature)
 
 
 def complete_tier(tier: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout: int = 600) -> dict:
@@ -53,8 +55,11 @@ def complete_tier(tier: str, prompt: str, max_tokens: int = MAX_TOKENS, timeout:
     return _complete(["--tier", tier], f"tier {tier}", prompt, max_tokens, timeout)
 
 
-def _complete(sel: list[str], model: str, prompt: str, max_tokens: int, timeout: int) -> dict:
-    payload = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
+def _complete(sel: list[str], model: str, prompt: str, max_tokens: int, timeout: int,
+              temperature: float | None = None) -> dict:
+    payload: dict = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
+    if temperature is not None:
+        payload["temperature"] = temperature
     r = subprocess.run(
         [str(BEST_EFFORT), *sel], input=json.dumps(payload), capture_output=True, text=True, check=False,
         timeout=timeout,

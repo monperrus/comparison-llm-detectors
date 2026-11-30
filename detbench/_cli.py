@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn."""
 
 from __future__ import annotations
 
@@ -375,6 +375,61 @@ def cmd_imitate_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bestofn_judge_check(args: argparse.Namespace) -> int:
+    from . import _bestofn
+
+    d = data_dir() / args.exp
+    items_f, out = d / "judge-check-items.jsonl", d / "judge-check.jsonl"
+    if not items_f.exists():
+        jobs = read_jsonl(data_dir() / "evade" / "jobs.jsonl")
+        items = _bestofn.check_items(jobs, lambda p: _generate.complete(_bestofn.CHECK_MODEL, p)["text"])
+        write_jsonl(items_f, items)
+    items = read_jsonl(items_f)
+    done = {(r["kind"], r["id"]) for r in read_jsonl(out)}
+    todo = [it for it in items if (it["kind"], it["id"]) not in done]
+
+    def one(it: dict) -> dict:
+        return {"kind": it["kind"], "id": it["id"], "expect": it["expect"],
+                **_bestofn.meaning(it["task"], it["original"], it["rewrite"])}
+
+    _, fail = _run_pool(todo, one, out, args.workers)
+    res = _bestofn.check_passes(read_jsonl(out))
+    if args.json or not res["pass"]:
+        print(json.dumps(res))
+    return 1 if fail or not res["pass"] else 0
+
+
+def cmd_bestofn_run(args: argparse.Namespace) -> int:
+    from . import _bestofn
+
+    _bestofn.run(data_dir(), args.exp, args.workers)
+    return 0
+
+
+def cmd_bestofn_finals(args: argparse.Namespace) -> int:
+    from . import _bestofn
+
+    d = data_dir() / args.exp
+    if not (_evade.check_passes(read_jsonl(data_dir() / "evade" / "judge-check.jsonl"))["pass"]
+            and _bestofn.check_passes(read_jsonl(d / "judge-check.jsonl"))["pass"]):
+        print("error: a validity judge has not passed its instrument check", file=sys.stderr)
+        return 1
+    rows = _bestofn.finals(data_dir(), args.exp, args.workers)
+    if args.json:
+        print(json.dumps({"finals": len(rows), "evaded": sum(r["evaded"] for r in rows)}))
+    return 0
+
+
+def cmd_bestofn_report(args: argparse.Namespace) -> int:
+    from . import _bestofn
+
+    s = _bestofn.build(data_dir(), Path(args.out), args.exp, args.n_boot)
+    if args.json:
+        print(json.dumps({"B1": s["verdict"], "desklib_auroc": s["detectors"]["desklib"]["auroc"],
+                          "desklib_tpr": s["detectors"]["desklib"]["tpr"]}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -462,6 +517,28 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_imitate_report)
+    bn = sub.add_parser("bestofn", help="sentence-level best-of-N against desklib (prereg/2026-11-30-bestofn.md)"
+                        ).add_subparsers(dest="bestofn_cmd", required=True)
+    x = bn.add_parser("judge-check", help="instrument check of the meaning judge; silent when it passes")
+    x.add_argument("--exp", default="bestofn-deepseek")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_bestofn_judge_check)
+    x = bn.add_parser("run", help="the search; desklib scoring on gpu1 -> data/EXP/{cands,accepted,scores}.jsonl")
+    x.add_argument("--exp", default="bestofn-deepseek")
+    x.add_argument("--workers", type=int, default=12)
+    x.set_defaults(fn=cmd_bestofn_run)
+    x = bn.add_parser("finals", help="task + meaning judges; final text per unit -> finals.jsonl, texts-final.jsonl")
+    x.add_argument("--exp", default="bestofn-deepseek")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_bestofn_finals)
+    x = bn.add_parser("report", help="results/EXP.md + .json (after gpu_score.py on texts-final.jsonl)")
+    x.add_argument("--exp", default="bestofn-deepseek")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_bestofn_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

@@ -40,6 +40,11 @@ detbench imitate rules              # data/imitate-deepseek/rules.json from the 
 detbench imitate run                # one rewrite per starting text, arms rules and control
 detbench imitate finals             # validity judge -> finals.jsonl, texts-final.jsonl (for gpu_score.py)
 detbench imitate report             # after gpu_score.py -> data/imitate-deepseek/scores-final.jsonl
+# sentence-level best-of-N, desklib as selector on gpu1 (prereg/2026-11-30-bestofn.md):
+detbench bestofn judge-check        # instrument check of the meaning judge; silent when it passes
+detbench bestofn run                # the search -> data/bestofn-deepseek/
+detbench bestofn finals             # task + meaning judges -> finals.jsonl, texts-final.jsonl
+detbench bestofn report             # after gpu_score.py -> data/bestofn-deepseek/scores-final.jsonl
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
