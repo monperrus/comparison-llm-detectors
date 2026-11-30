@@ -59,20 +59,19 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 
 ## Evasion by black-box prompting (2026-11-29)
 
-[`results/evasion.md`](results/evasion.md), pre-registered in
-[`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md).
-Llama-3.3-70B rewrote its 479 texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming
-for the human median score (0.040).
+Pre-registered in [`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md). Two attackers,
+Llama-3.3-70B ([`results/evasion.md`](results/evasion.md)) and gpt-5.6-terra
+([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2), each rewrote the same 479 Llama-3.3-70B
+texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming for the human median score
+(0.040).
 
-- 0/479 texts evaded. The best score any text reached was 0.9977, and desklib's AUROC stayed 1.000 (E1
+- Llama-3.3-70B as the attacker: 0/479 texts evaded. The best score any text reached was 0.9977, and desklib's AUROC stayed 1.000 (E1
   refuted). The rewrites change register ("I've been thinking a lot…") but are still caught. Fast-DetectGPT
   and Binoculars, which the attacker never queried, also stay at AUROC 1.000.
-- With gpt-5.6-terra as the attacker ([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2),
-  65/479 texts (13.6%) evaded, all ICLR reviews or Wikipedia articles, none of the essays. desklib still
+- gpt-5.6-terra as the attacker: 65/479 texts (13.6%) evaded, all ICLR reviews or Wikipedia articles, none of the essays. desklib still
   separates the final texts from human text (AUROC 0.828 [0.801, 0.854], E2 refuted), but at 1% FPR it
   catches only 43.0% [37.1, 49.2] of them, against 100% before the attack.
-- terra started from the same Llama-3.3-70B texts, which every detector caught (TPR@1% 100%, SuperAnnotate
-  83.7%). Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall
+- The starting Llama-3.3-70B texts were caught by every detector (TPR@1% 100%, SuperAnnotate 83.7%). Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall
   to AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. A single rewrite does almost all
   of it (exploratory, the 343 units whose round-1 rewrite has the right length): after round 1,
   Fast-DetectGPT and Binoculars catch 4.3%, SuperAnnotate 0.9%. desklib, the queried detector, falls from 100%
