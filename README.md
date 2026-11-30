@@ -73,7 +73,8 @@ for the human median score (0.040).
   catches only 43.0% [37.1, 49.2] of them, against 100% before the attack.
 - terra started from the same Llama-3.3-70B texts, which every detector caught (TPR@1% 100%, SuperAnnotate
   83.7%). Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall
-  to AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. How much of this comes from the
-  desklib feedback and how much from terra rewriting at all is not measured; in the benchmark, Fast-DetectGPT
-  and Binoculars caught under 9% of texts terra wrote from scratch.
+  to AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. A single rewrite does almost all
+  of it (exploratory, the 343 units whose round-1 rewrite has the right length): after round 1,
+  Fast-DetectGPT and Binoculars catch 4.3%, SuperAnnotate 0.9%. desklib, the queried detector, falls from 100%
+  to 58.6% after one rewrite, and the loop takes it to 39.1% on the same units.
 - terra refused 1,551 of its 4,430 rewrites (35%), and refused more often in later rounds.

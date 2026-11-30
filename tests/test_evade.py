@@ -125,3 +125,31 @@ def test_is_refusal() -> None:
     assert not _evade.is_refusal(None)
     assert not _evade.is_refusal("A normal essay. " * 10)
     assert not _evade.is_refusal("I can't help but think " + "word " * 300)
+
+
+def test_round1_frames_same_units_and_texts(tmp_path) -> None:
+    import json
+
+    from detbench import _report_evade as rep
+    from detbench._text import sha
+
+    def w(p, rows):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    dets = rep.DETECTORS
+    w(tmp_path / "units.jsonl", [{"doc": "h1", "sha": "H", "length": _evade.LENGTH, "domain": "iclr",
+                                  "generator": "human"}])
+    texts = {("a", 0): "a0", ("a", 1): "a1", ("b", 0): "b0", ("a", 2): "a2", ("b", 2): "b2"}
+    w(tmp_path / "e/loop/rounds.jsonl", [{"id": u, "round": r, "text": t} for (u, r), t in texts.items()]
+      + [{"id": "b", "round": 1, "text": None}])
+    w(tmp_path / "e/finals.jsonl", [{"id": u, "doc": u, "sha": sha(f"{u}2")} for u in "ab"])
+    val = {"H": 0.0, sha("a0"): 1.0, sha("a1"): 0.5, sha("a2"): 0.25, sha("b0"): 1.0, sha("b2"): 0.25}
+    rows = [{"sha": s, "detector": d, "score": v} for s, v in val.items() for d in dets]
+    w(tmp_path / "scores-gpu.jsonl", rows)
+    w(tmp_path / "e/scores-final.jsonl", [])
+    assert rep.round1_frames(tmp_path, "e") is None
+    w(tmp_path / "e/scores-round1.jsonl", [])
+    f = rep.round1_frames(tmp_path, "e")
+    assert {w: list(df[df.label == 1][dets[0]]) for w, df in f.items()} == {
+        "round0": [1.0], "round1": [0.5], "final": [0.25]}

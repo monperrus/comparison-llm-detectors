@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import _evade
+from ._text import sha
 
 DETECTORS = [_evade.TARGET_DETECTOR, *_evade.TRANSFER]
 # exp dir -> (report stem, attacker shown in the report, prediction of the prereg)
@@ -38,6 +39,31 @@ def frame(data: Path, exp: str = "evade", which: str = "final") -> pd.DataFrame:
         ai = [(u["doc"], u["sha"]) for u in _evade.primary_units(units, _evade.ATTACKER)]
     rows += [{"doc": doc, "label": 1, **{d: sc[(s, d)] for d in DETECTORS}} for doc, s in ai]
     return pd.DataFrame(rows)
+
+
+def round1_frames(data: Path, exp: str) -> dict[str, pd.DataFrame] | None:
+    """Exploratory: the units whose round-1 rewrite has the right length, at round 0, round 1 and final.
+
+    Round 1 is one rewrite; its prompt shows only the round-0 score, so it isolates rewriting from the loop.
+    Needs DATA/EXP/scores-round1.jsonl (gpu_score.py on texts-round1.jsonl); None without it.
+    """
+    p1 = data / exp / "scores-round1.jsonl"
+    if not p1.exists():
+        return None
+    sc = {(r["sha"], r["detector"]): r["score"]
+          for f in ("scores-gpu.jsonl", f"{exp}/scores-final.jsonl", f"{exp}/scores-round1.jsonl")
+          for r in _read(data / f)}
+    rounds, _ = _evade.read_state(data / exp / "loop")
+    finals = {r["id"]: r for r in _read(data / exp / "finals.jsonl")}
+    ids = sorted(u for u, rs in rounds.items() if rs.get(1, {}).get("text") and u in finals)
+    humans = [{"doc": u["doc"], "label": 0, **{d: sc[(u["sha"], d)] for d in DETECTORS}}
+              for u in _evade.primary_units(_read(data / "units.jsonl"), "human")]
+    out = {}
+    for which in ("round0", "round1", "final"):
+        shas = [finals[u]["sha"] if which == "final" else sha(rounds[u][int(which[-1])]["text"]) for u in ids]
+        ai = [{"doc": finals[u]["doc"], "label": 1, **{d: sc[(s, d)] for d in DETECTORS}} for u, s in zip(ids, shas)]
+        out[which] = pd.DataFrame(humans + ai)
+    return out
 
 
 def build(data: Path, out: Path, exp: str = "evade", n_boot: int = 10_000) -> dict:
@@ -65,6 +91,10 @@ def build(data: Path, out: Path, exp: str = "evade", n_boot: int = 10_000) -> di
         "detectors": after, "before": before,
         "verdict": _evade.e1_verdict(after[_evade.TARGET_DETECTOR]["auroc_ci"]),
     }
+    r1 = round1_frames(data, exp)
+    if r1 is not None:
+        summary["round1"] = {"n_units": int((r1["round1"].label == 1).sum()),
+                             **{w: _evade.analyse(df, DETECTORS, n_boot) for w, df in r1.items()}}
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{stem}.json").write_text(json.dumps(summary, indent=1) + "\n")
     (out / f"{stem}.md").write_text(markdown(summary))
@@ -94,5 +124,17 @@ def markdown(s: dict) -> str:
         seen = "" if d == _evade.TARGET_DETECTOR else " (never queried)"
         L.append(f"| {d}{seen} | {b['auroc']:.3f} | {a['auroc']:.3f} [{lo:.3f}, {hi:.3f}] | {_pct(b['tpr'])} | "
                  f"{_pct(a['tpr'])} [{_pct(tlo)}, {_pct(thi)}] |")
+    if "round1" in s:
+        r = s["round1"]
+        L += ["", "## Rewriting alone vs the feedback loop (exploratory, not pre-registered)", "",
+              (f"The {r['n_units']} units whose round-1 rewrite has the right length. Round 1 is a single rewrite "
+               "whose prompt shows only the round-0 score; final is the loop's chosen text."), "",
+              "| detector | AUROC round 0 / round 1 / final | TPR@1% round 0 / round 1 [95% CI] / final |",
+              "|---|---|---|"]
+        for d in r["round0"]:
+            a0, a1, af = r["round0"][d], r["round1"][d], r["final"][d]
+            tlo, thi = a1["tpr_ci"]
+            L.append(f"| {d} | {a0['auroc']:.3f} / {a1['auroc']:.3f} / {af['auroc']:.3f} | {_pct(a0['tpr'])} / "
+                     f"{_pct(a1['tpr'])} [{_pct(tlo)}, {_pct(thi)}] / {_pct(af['tpr'])} |")
     return "\n".join(L) + "\n"
 
