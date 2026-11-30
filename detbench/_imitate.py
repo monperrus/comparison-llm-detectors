@@ -384,11 +384,28 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
                            "judged_invalid": sum(not v["valid"] for v in val if v["arm"] == arm),
                            "final_rewrites": sum(r["source"] == "rewrite" for r in fin if r["arm"] == arm)}
                      for arm in ARMS},
-         "detectors": res, **verdicts(boots["rules"], boots["control"])}
+         "detectors": res, **verdicts(boots["rules"], boots["control"]),
+         "compliance": compliance(data, exp, rules)}
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{stem}.json").write_text(json.dumps(s, indent=1, default=float) + "\n")
     (out / f"{stem}.md").write_text(markdown(s))
     return s
+
+
+def compliance(data: Path, exp: str, rules: dict) -> list[dict]:
+    """Exploratory: median of each rule's feature in the originals and in each arm's right-length rewrites,
+    against the human interquartile range; and each over-used word's count per text."""
+    texts = {"original": [j["text0"] for j in _read(data / "evade" / "jobs.jsonl")]}
+    for arm in ARMS:
+        texts[arm] = [r["text"] for r in _read(data / exp / arm / "rewrites.jsonl") if r["text"]]
+    fn = {f.key: f.fn for f in FEATURES}
+    out = [{"rule": r["key"], "human": [r["human_q25"], r["human_q75"]],
+            **{a: st.median(fn[r["key"]](t) for t in ts) for a, ts in texts.items()}} for r in rules["rules"]]
+    for w in rules["words"]:
+        pat = re.compile(rf"\b{re.escape(w['word'])}\b", re.IGNORECASE)
+        out.append({"rule": f"word '{w['word']}' per text", "human": None,
+                    **{a: sum(len(pat.findall(t)) for t in ts) / len(ts) for a, ts in texts.items()}})
+    return out
 
 
 def markdown(s: dict) -> str:
@@ -409,5 +426,11 @@ def markdown(s: dict) -> str:
         L.append(f"| {d} | {o['auroc']:.3f} / {c['auroc']:.3f} / {r['auroc']:.3f} [{r['auroc_ci'][0]:.3f}, "
                  f"{r['auroc_ci'][1]:.3f}] | {pct(o['tpr'])} / {pct(c['tpr'])} / {pct(r['tpr'])} "
                  f"[{pct(r['tpr_ci'][0])}, {pct(r['tpr_ci'][1])}] |")
+    L += ["", "## Did the model follow the rules? (exploratory)", "",
+          "Median per text (word rows: mean count per text), right-length rewrites only.", "",
+          "| rule | human IQR | original | control | rules |", "|---|---|---|---|---|"]
+    for c in s["compliance"]:
+        h = f"{c['human'][0]:.2f}–{c['human'][1]:.2f}" if c["human"] else ""
+        L.append(f"| {c['rule']} | {h} | {c['original']:.2f} | {c['control']:.2f} | {c['rules']:.2f} |")
     L += ["", "## Rules given to the model", "", "```", s["rules"], "```"]
     return "\n".join(L) + "\n"

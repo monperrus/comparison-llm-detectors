@@ -93,3 +93,21 @@ texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming 
   fall less than with terra: Fast-DetectGPT 17.3%, Binoculars 12.9% (AUROC ≈0.70), SuperAnnotate 0.2%.
   Unlike terra, deepseek needs the loop: after one rewrite desklib still catches 91.5%, Fast-DetectGPT
   50.5% (exploratory, 468 units). deepseek refused 1 of 4,668 rewrites.
+
+## A model imitates human writing from its measured tells (2026-11-30)
+
+[`results/imitate-deepseek.md`](results/imitate-deepseek.md), pre-registered in
+[`prereg/2026-11-30-imitate-human.md`](prereg/2026-11-30-imitate-human.md). deepseek-v4-flash rewrote each
+starting Llama-3.3-70B text once, with no detector feedback, following a "do / don't" list measured as the
+differences between its own benchmark texts and human texts (derive half of the documents; outcomes on the
+other half, 245 human vs 245 AI texts). A control arm got the same prompt without the rules.
+
+- The rules do not make deepseek pass as human: desklib catches 94.7% [86.2, 98.0] at 1% FPR (AUROC 0.995;
+  I1 refuted), against 98.8% for the control. The rules lower desklib's AUROC a little (difference CI
+  [-0.012, -0.001], I2 supported), and SuperAnnotate falls from 17.6% to 7.0%.
+- The rules make the zero-shot detectors' job easier: Fast-DetectGPT catches 77.6% with the rules against
+  62.8% for the control, Binoculars 69.4% against 53.5%. Plainer, more repetitive wording is more predictable.
+- deepseek follows the rules only roughly. Word length, commas, connective openers and the over-used words
+  land in the human range, but "vary sentence length a lot" comes out as uniformly short sentences
+  (standard deviation 4.3, human 7–12), and hedges overshoot (4.1 per 100 words, human at most 1.0).
+- The shorter style costs length: 75 rules rewrites (16%) fell under 240 words and kept the original text.
