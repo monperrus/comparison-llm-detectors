@@ -67,4 +67,11 @@ for the human median score (0.040).
 - 0/479 texts evaded. The best score any text reached was 0.9977, and desklib's AUROC stayed 1.000 (E1
   refuted). The rewrites change register ("I've been thinking a lot…") but are still caught. Fast-DetectGPT
   and Binoculars, which the attacker never queried, also stay at AUROC 1.000.
-- A rerun with gpt-5.6-terra as the attacker (amendment 2) is in progress.
+- With gpt-5.6-terra as the attacker ([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2),
+  65/479 texts (13.6%) evaded, all ICLR reviews or Wikipedia articles, none of the essays. desklib still
+  separates the final texts from human text (AUROC 0.828 [0.801, 0.854], E2 refuted), but at 1% FPR it
+  catches only 43.0% [37.1, 49.2] of them, against 100% before the attack.
+- Detectors the attacker never queried collapse on terra's rewrites: Fast-DetectGPT and Binoculars fall to
+  AUROC 0.44 (below chance) and 1% TPR@1%, SuperAnnotate to 0% TPR@1%. This is mostly terra's own writing: in
+  the benchmark, Fast-DetectGPT and Binoculars already caught under 9% of gpt-5.6-terra texts.
+- terra refused 1,551 of its 4,430 rewrites (35%), and refused more often in later rounds.
