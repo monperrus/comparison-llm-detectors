@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned."""
 
 from __future__ import annotations
 
@@ -430,6 +430,56 @@ def cmd_bestofn_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_learned_optimize(args: argparse.Namespace) -> int:
+    from . import _learned
+
+    r = _learned.optimize(data_dir(), args.workers)
+    if args.json:
+        print(json.dumps(r))
+    return 0
+
+
+def cmd_learned_fewshot(args: argparse.Namespace) -> int:
+    from . import _learned
+
+    ex = _learned.fewshot_examples(data_dir())
+    (data_dir() / _learned.EXP / "fewshot.json").write_text(json.dumps(ex, indent=1, ensure_ascii=False) + "\n")
+    if args.json:
+        print(json.dumps({d: [e["id"] for e in v] for d, v in ex.items()}))
+    return 0
+
+
+def cmd_learned_run(args: argparse.Namespace) -> int:
+    from . import _learned
+
+    for arm in args.arms.split(","):
+        _learned.run_eval(data_dir(), arm, args.workers)
+    return 0
+
+
+def cmd_learned_finals(args: argparse.Namespace) -> int:
+    from . import _bestofn, _learned
+
+    if not (_evade.check_passes(read_jsonl(data_dir() / "evade" / "judge-check.jsonl"))["pass"]
+            and _bestofn.check_passes(read_jsonl(data_dir() / "bestofn-deepseek" / "judge-check.jsonl"))["pass"]):
+        print("error: a validity judge has not passed its instrument check", file=sys.stderr)
+        return 1
+    rows = _learned.finals(data_dir(), args.workers)
+    if args.json:
+        print(json.dumps(dict(Counter(f"{r['arm']}:{r['source']}" for r in rows))))
+    return 0
+
+
+def cmd_learned_report(args: argparse.Namespace) -> int:
+    from . import _learned
+
+    s = _learned.build(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({**{h: s[h] for h in ("L1", "L2", "L3", "L4")},
+                          **{f"desklib_tpr_{a}": s["detectors"][a]["desklib"]["tpr"] for a in s["detectors"]}}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -539,6 +589,28 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_bestofn_report)
+    ln = sub.add_parser("learned", help="learn a prompt on the derive half, test it held-out "
+                        "(prereg/2026-11-30-learned-prompt.md)").add_subparsers(dest="learned_cmd", required=True)
+    x = ln.add_parser("optimize", help="optimize the instruction with desklib's scores -> data/learned-deepseek/")
+    x.add_argument("--workers", type=int, default=12)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_learned_optimize)
+    x = ln.add_parser("fewshot", help="few-shot examples from the best-of-N finals -> fewshot.json")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_learned_fewshot)
+    x = ln.add_parser("run", help="one rewrite per eval-half text and arm")
+    x.add_argument("--arms", default="optimized,fewshot")
+    x.add_argument("--workers", type=int, default=12)
+    x.set_defaults(fn=cmd_learned_run)
+    x = ln.add_parser("finals", help="character check + task + meaning judges -> finals.jsonl, texts-final.jsonl")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_learned_finals)
+    x = ln.add_parser("report", help="results/learned-deepseek.md + .json (after gpu_score.py)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_learned_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

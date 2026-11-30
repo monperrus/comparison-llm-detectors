@@ -45,6 +45,12 @@ detbench bestofn judge-check        # instrument check of the meaning judge; sil
 detbench bestofn run                # the search -> data/bestofn-deepseek/
 detbench bestofn finals             # task + meaning judges -> finals.jsonl, texts-final.jsonl
 detbench bestofn report             # after gpu_score.py -> data/bestofn-deepseek/scores-final.jsonl
+# a prompt learned on the derive half with desklib's scores, tested held-out (prereg/2026-11-30-learned-prompt.md):
+detbench learned optimize           # 8 iterations x 4 proposals on 24 derive-half texts -> optimized.json
+detbench learned fewshot            # examples from the best-of-N finals (derive half) -> fewshot.json
+detbench learned run                # one rewrite per eval-half text, arms optimized and fewshot
+detbench learned finals             # character check + task + meaning judges (control reuses imitate's rewrites)
+detbench learned report             # after gpu_score.py -> data/learned-deepseek/scores-final.jsonl
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
