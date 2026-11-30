@@ -61,5 +61,17 @@ def test_fewshot_examples(tmp_path, monkeypatch) -> None:
 
 def test_verdicts() -> None:
     chance, high = np.full(100, 0.5), np.full(100, 0.95)
-    v = ln.verdicts({"optimized": chance, "fewshot": high, "control": high})
+    v = ln.verdicts({"optimized": chance, "fewshot": high, "optimized_domain": chance, "control": high})
     assert v["L1"] == "supported" and v["L2"] == "refuted" and v["L3"] == "supported" and v["L4"] == "refuted"
+    assert v["L5"] == "supported" and v["L6"] == "supported"
+
+
+def test_domain_batch_and_human_rotation(monkeypatch) -> None:
+    monkeypatch.setattr(ln._bestofn, "load_jobs", lambda data: _jobs())
+    b = ln.train_batch(None, "c")  # type: ignore[arg-type]
+    assert len(b) == ln.DOMAIN_BATCH and {j["domain"] for j in b} == {"c"}
+    assert [j["id"] for j in b] == [j["id"] for j in ln.train_batch(None, "c")]  # type: ignore[arg-type]
+    assert [j["id"] for j in ln.train_batch(None)][:3] != []  # the single-prompt batch is unchanged in size
+    pool = [f"h{i}" for i in range(10)]
+    assert ln.refs_for(pool, 1) == ("h0", "h1") and ln.refs_for(pool, 5) == ("h8", "h9")
+    assert ln.refs_for(pool, 6) == ("h0", "h1")

@@ -433,7 +433,7 @@ def cmd_bestofn_report(args: argparse.Namespace) -> int:
 def cmd_learned_optimize(args: argparse.Namespace) -> int:
     from . import _learned
 
-    r = _learned.optimize(data_dir(), args.workers)
+    r = _learned.optimize(data_dir(), args.workers, args.domain)
     if args.json:
         print(json.dumps(r))
     return 0
@@ -475,7 +475,7 @@ def cmd_learned_report(args: argparse.Namespace) -> int:
 
     s = _learned.build(data_dir(), Path(args.out), args.n_boot)
     if args.json:
-        print(json.dumps({**{h: s[h] for h in ("L1", "L2", "L3", "L4")},
+        print(json.dumps({**{h: s[h] for h in ("L1", "L2", "L3", "L4", "L5", "L6")},
                           **{f"desklib_tpr_{a}": s["detectors"][a]["desklib"]["tpr"] for a in s["detectors"]}}))
     return 0
 
@@ -592,6 +592,7 @@ def main(argv: list[str] | None = None) -> int:
     ln = sub.add_parser("learned", help="learn a prompt on the derive half, test it held-out "
                         "(prereg/2026-11-30-learned-prompt.md)").add_subparsers(dest="learned_cmd", required=True)
     x = ln.add_parser("optimize", help="optimize the instruction with desklib's scores -> data/learned-deepseek/")
+    x.add_argument("--domain", help="optimize for one domain (amendment 1) -> optimized-DOMAIN.json")
     x.add_argument("--workers", type=int, default=12)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_learned_optimize)
@@ -599,7 +600,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_learned_fewshot)
     x = ln.add_parser("run", help="one rewrite per eval-half text and arm")
-    x.add_argument("--arms", default="optimized,fewshot")
+    x.add_argument("--arms", default="optimized,optimized_domain,fewshot")
     x.add_argument("--workers", type=int, default=12)
     x.set_defaults(fn=cmd_learned_run)
     x = ln.add_parser("finals", help="character check + task + meaning judges -> finals.jsonl, texts-final.jsonl")

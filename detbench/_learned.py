@@ -29,8 +29,9 @@ from ._text import sha
 
 EXP = "learned-deepseek"
 REWRITER = "azure/deepseek-flash"
-ARMS = ("optimized", "fewshot", "control")
+ARMS = ("optimized", "optimized_domain", "fewshot", "control")
 ITERATIONS, PROPOSALS, BATCH = 8, 4, 24
+DOMAIN_BATCH, HUMAN_POOL = 12, 10  # amendment 1: per-domain optimization
 META_TEMPERATURE = 1.0
 SEED = 20261130
 CONTROL_INSTRUCTION = ("Rewrite the text so that it reads as written by a human, not by an AI. Keep the task and "
@@ -200,12 +201,14 @@ def jobs_of(data: Path, which: str) -> list[dict]:
     return [j for j in _bestofn.load_jobs(data) if _imitate.half(j["doc"]) == which]
 
 
-def train_batch(data: Path) -> list[dict]:
-    """24 derive-half starting texts, 6 per domain, fixed by SEED."""
+def train_batch(data: Path, domain: str | None = None) -> list[dict]:
+    """24 derive-half starting texts, 6 per domain, fixed by SEED; with `domain`, DOMAIN_BATCH texts of it."""
     rng = random.Random(SEED)
     by: dict[str, list[dict]] = {}
     for j in jobs_of(data, "derive"):
         by.setdefault(j["domain"], []).append(j)
+    if domain is not None:
+        return rng.sample(sorted(by[domain], key=lambda j: j["id"]), DOMAIN_BATCH)
     return [j for dom in sorted(by) for j in rng.sample(sorted(by[dom], key=lambda j: j["id"]), BATCH // len(by))]
 
 
@@ -215,18 +218,33 @@ def human_refs(data: Path) -> list[str]:
     return [texts[u["sha"]] for u in random.Random(SEED).sample(sorted(hs, key=lambda u: u["doc"]), 2)]
 
 
+def human_pool(data: Path, domain: str) -> list[str]:
+    """HUMAN_POOL derive-half human texts of `domain`, fixed by SEED."""
+    texts = {r["sha"]: r["text"] for r in _read(data / "texts.jsonl")}
+    hs = [u for u in _evade.primary_units(_read(data / "units.jsonl"), "human")
+          if _imitate.half(u["doc"]) == "derive" and u["domain"] == domain]
+    return [texts[u["sha"]] for u in random.Random(SEED).sample(sorted(hs, key=lambda u: u["doc"]), HUMAN_POOL)]
+
+
+def refs_for(pool: list[str], it: int) -> tuple[str, str]:
+    """The two human texts shown at iteration `it` (1-based): the pool in order, two per iteration, wrapping."""
+    n = len(pool)
+    return pool[(2 * (it - 1)) % n], pool[(2 * (it - 1) + 1) % n]
+
+
 def objective(rws: list[dict], scores: dict[str, float]) -> float:
     """Mean desklib score over the batch; a failed rewrite (wrong length or unusual characters) counts as 1.0."""
     return st.mean(scores[sha(r["text"])] if r["text"] and plain_chars(r["text"]) else 1.0 for r in rws)
 
 
-def evaluate(data: Path, d: Path, it: int, k: int, instruction: str, workers: int) -> dict:
-    batch = train_batch(data)
+def evaluate(data: Path, d: Path, it: int, k: int, instruction: str, workers: int,
+             domain: str | None = None) -> dict:
+    batch = train_batch(data, domain)
     items = [{"key": f"{it}:{k}:{j['id']}", "task": j["task"], "text": j["text0"], "instruction": instruction}
              for j in batch]
     rws = rewrite_all(items, d / "rewrites.jsonl", workers)
     ok = [{"sha": sha(r["text"]), "text": r["text"]} for r in rws if r["text"] and plain_chars(r["text"])]
-    sc = desklib(d, ok, f"{_evade_api.REMOTE}/{EXP}") if ok else {}
+    sc = desklib(d, ok, f"{_evade_api.REMOTE}/{EXP}/{d.name}") if ok else {}
     return {"iter": it, "cand": k, "instruction": instruction, "mean": objective(rws, sc),
             "rewrites": [{"text": r["text"], "score": sc.get(sha(r["text"])) if r["text"] else None} for r in rws]}
 
@@ -242,16 +260,18 @@ def propose(meta: str, tries: int = 20) -> str:
     raise RuntimeError(f"no instruction proposal after {tries} tries")
 
 
-def optimize(data: Path, workers: int) -> dict:
+def optimize(data: Path, workers: int, domain: str | None = None) -> dict:
     """Iteration 0 evaluates the control instruction; each later iteration evaluates PROPOSALS revisions of
-    the current best and keeps the best if its mean is lower. Resumable from d/candidates.jsonl."""
-    d = data / EXP / "opt"
+    the current best and keeps the best if its mean is lower. Resumable from d/candidates.jsonl.
+    With `domain` (amendment 1): that domain's batch, and two of its human texts per iteration, rotating."""
+    d = data / EXP / ("opt" if domain is None else f"opt-{domain}")
     d.mkdir(parents=True, exist_ok=True)
     target = _bestofn.load_jobs(data)[0]["target"]
-    h1, h2 = human_refs(data)
+    pool = human_refs(data) if domain is None else human_pool(data, domain)
+    n_batch = BATCH if domain is None else DOMAIN_BATCH
     cands = {(r["iter"], r["cand"]): r for r in _read(d / "candidates.jsonl")}
     if (0, 0) not in cands:
-        cands[(0, 0)] = evaluate(data, d, 0, 0, CONTROL_INSTRUCTION, workers)
+        cands[(0, 0)] = evaluate(data, d, 0, 0, CONTROL_INSTRUCTION, workers, domain)
         _append(d / "candidates.jsonl", [cands[(0, 0)]])
     best = cands[(0, 0)]
     for it in range(1, ITERATIONS + 1):
@@ -259,18 +279,20 @@ def optimize(data: Path, workers: int) -> dict:
             if (it, k) not in cands:
                 scored = [r for r in best["rewrites"] if r["score"] is not None]
                 lo, hi = min(scored, key=lambda r: r["score"]), max(scored, key=lambda r: r["score"])
-                meta = META_PROMPT.format(instruction=best["instruction"], n=BATCH, mean=best["mean"], target=target,
+                h1, h2 = pool if domain is None else refs_for(pool, it)
+                meta = META_PROMPT.format(instruction=best["instruction"], n=n_batch, mean=best["mean"], target=target,
                                           lo=lo["score"], lo_text=lo["text"], hi=hi["score"], hi_text=hi["text"],
                                           human1=h1, human2=h2)
                 instr = propose(meta)
-                cands[(it, k)] = evaluate(data, d, it, k, instr, workers)
+                cands[(it, k)] = evaluate(data, d, it, k, instr, workers, domain)
                 _append(d / "candidates.jsonl", [cands[(it, k)]])
             print(f"iter {it} cand {k}: mean {cands[(it, k)]['mean']:.4f} (best {best['mean']:.4f})", flush=True)
         top = min((cands[(it, k)] for k in range(PROPOSALS)), key=lambda r: r["mean"])
         if top["mean"] < best["mean"]:
             best = top
     out = {"iter": best["iter"], "cand": best["cand"], "mean": best["mean"], "instruction": best["instruction"]}
-    (data / EXP / "optimized.json").write_text(json.dumps(out, indent=1) + "\n")
+    name = "optimized.json" if domain is None else f"optimized-{domain}.json"
+    (data / EXP / name).write_text(json.dumps(out, indent=1) + "\n")
     return out
 
 
@@ -304,6 +326,10 @@ def run_eval(data: Path, arm: str, workers: int) -> None:
     jobs = jobs_of(data, "eval")
     if arm == "optimized":
         instr = {j["id"]: json.loads((data / EXP / "optimized.json").read_text())["instruction"] for j in jobs}
+    elif arm == "optimized_domain":
+        per = {dom: json.loads((data / EXP / f"optimized-{dom}.json").read_text())["instruction"]
+               for dom in sorted({j["domain"] for j in jobs})}
+        instr = {j["id"]: per[j["domain"]] for j in jobs}
     else:
         ex = json.loads((data / EXP / "fewshot.json").read_text())
         instr = {j["id"]: fewshot_instruction(ex[j["domain"]]) for j in jobs}
@@ -376,12 +402,12 @@ def frame(data: Path, arm: str) -> pd.DataFrame:
 
 
 def verdicts(boots: dict[str, np.ndarray]) -> dict[str, object]:
-    """L1/L2: the optimized / fewshot arm's desklib is no better than chance (E1's rule). L3/L4: the arm lowers
-    desklib's AUROC against the control (paired CI of the difference entirely below 0)."""
+    """L1/L2/L5: the optimized / fewshot / optimized_domain arm's desklib is no better than chance (E1's rule).
+    L3/L4/L6: the arm lowers desklib's AUROC against the control (paired CI of the difference entirely below 0)."""
     out: dict[str, object] = {}
-    for h, arm in (("L1", "optimized"), ("L2", "fewshot")):
+    for h, arm in (("L1", "optimized"), ("L2", "fewshot"), ("L5", "optimized_domain")):
         out[h] = _evade.e1_verdict(ci(boots[arm]))
-    for h, arm in (("L3", "optimized"), ("L4", "fewshot")):
+    for h, arm in (("L3", "optimized"), ("L4", "fewshot"), ("L6", "optimized_domain")):
         lo, hi = ci(boots[arm] - boots["control"])
         out[h] = "supported" if hi < 0 else "refuted"
         out[f"{h}_diff_ci"] = (lo, hi)
@@ -394,6 +420,8 @@ def build(data: Path, out: Path, n_boot: int = 10_000) -> dict:
     fin, val = _read(data / EXP / "finals.jsonl"), _read(data / EXP / "validity.jsonl")
     opt = json.loads((data / EXP / "optimized.json").read_text())
     hist = _read(data / EXP / "opt" / "candidates.jsonl")
+    doms = sorted({j["domain"] for j in jobs_of(data, "eval")})
+    opt_dom = {dom: json.loads((data / EXP / f"optimized-{dom}.json").read_text()) for dom in doms}
     per_arm = {}
     for a in ARMS:
         rw = rewrites_of(data, a)
@@ -404,7 +432,7 @@ def build(data: Path, out: Path, n_boot: int = 10_000) -> dict:
                       "task_invalid": sum(v["task_valid"] is False for v in val if v["arm"] == a),
                       "meaning_invalid": sum(v["meaning_valid"] is False for v in val if v["arm"] == a),
                       "final_rewrites": sum(r["source"] == "rewrite" for r in fin if r["arm"] == a)}
-    s = {"optimized": opt, "training_curve": [{"iter": r["iter"], "cand": r["cand"], "mean": r["mean"]} for r in hist],
+    s = {"optimized_domain": opt_dom, "optimized": opt, "training_curve": [{"iter": r["iter"], "cand": r["cand"], "mean": r["mean"]} for r in hist],
          "n_eval_human": int((frame(data, "control").label == 0).sum()),
          "n_eval_ai": int((frame(data, "control").label == 1).sum()), "per_arm": per_arm, "detectors": res,
          **verdicts(boots)}
@@ -420,22 +448,29 @@ def markdown(s: dict) -> str:
          (f"Trained on the derive half with desklib's scores; evaluated once per text on the eval half with no "
           f"detector access: {s['n_eval_human']} human vs {s['n_eval_ai']} AI texts (300 words)."), ""]
     for h, txt in (("L1", "optimized: desklib no better than chance"), ("L2", "fewshot: desklib no better than chance"),
-                   ("L3", "optimized lowers desklib AUROC vs control"), ("L4", "fewshot lowers desklib AUROC vs control")):
+                   ("L5", "optimized_domain: desklib no better than chance"),
+                   ("L3", "optimized lowers desklib AUROC vs control"), ("L4", "fewshot lowers desklib AUROC vs control"),
+                   ("L6", "optimized_domain lowers desklib AUROC vs control")):
         extra = f" (difference CI [{s[h + '_diff_ci'][0]:.3f}, {s[h + '_diff_ci'][1]:.3f}])" if h + "_diff_ci" in s else ""
         L.append(f"- **{h} ({txt}): {s[h]}**{extra}")
     for a, v in s["per_arm"].items():
         L.append(f"- {a}: {v['rewrites']} rewrites, {v['wrong_length']} wrong length, {v['unusual_chars']} unusual "
                  f"characters, {v['task_invalid']} fail the task judge, {v['meaning_invalid']} fail the meaning judge; "
                  f"{v['final_rewrites']} finals are rewrites")
-    L += ["", ("| detector | AUROC original / control / fewshot / optimized | TPR@1% original / control / fewshot / "
-          "optimized [95% CI] |"), "|---|---|---|"]
+    cols = ("original", "control", "fewshot", "optimized", "optimized_domain")
+    L += ["", "AUROC and TPR@1% [95% CI] per arm (eval half).", "",
+          "| detector | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for d in DETECTORS:
-        o, c, f, p = (s["detectors"][a][d] for a in ("original", "control", "fewshot", "optimized"))
-        L.append(f"| {d} | {o['auroc']:.3f} / {c['auroc']:.3f} / {f['auroc']:.3f} / {p['auroc']:.3f} | "
-                 f"{pct(o['tpr'])} / {pct(c['tpr'])} / {pct(f['tpr'])} [{pct(f['tpr_ci'][0])}, {pct(f['tpr_ci'][1])}] / "
-                 f"{pct(p['tpr'])} [{pct(p['tpr_ci'][0])}, {pct(p['tpr_ci'][1])}] |")
+        cells = []
+        for a in cols:
+            v = s["detectors"][a][d]
+            cells.append(f"{v['auroc']:.3f} / {pct(v['tpr'])} [{pct(v['tpr_ci'][0])}, {pct(v['tpr_ci'][1])}]")
+        L.append(f"| {d} | " + " | ".join(cells) + " |")
     L += ["", f"## Training (batch of {BATCH} derive-half texts, mean desklib score)", ""]
     L += [f"- iteration {r['iter']} candidate {r['cand']}: {r['mean']:.4f}" for r in s["training_curve"]]
     L += ["", (f"## Optimized instruction (iteration {s['optimized']['iter']}, training mean "
           f"{s['optimized']['mean']:.4f})"), "", "```", s["optimized"]["instruction"], "```"]
+    for dom, o in s["optimized_domain"].items():
+        L += ["", f"## Optimized instruction for {dom} (iteration {o['iter']}, training mean {o['mean']:.4f})", "",
+              "```", o["instruction"], "```"]
     return "\n".join(L) + "\n"

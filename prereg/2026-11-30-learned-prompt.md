@@ -57,3 +57,16 @@ FPR (cross-fitted), 95% cluster bootstrap (human document, 10,000 resamples, see
 
 Code: `detbench learned optimize | fewshot | run | finals | report` (`detbench/_learned.py`); outputs under
 `data/learned-deepseek/` and `results/learned-deepseek.md`.
+
+## Amendment 1 (2026-11-30, after the single-prompt optimization and its 245 eval-half rewrites, before any eval-half rewrite is judged or scored)
+The single optimized instruction reached a training mean of 0.840, but per domain 0.53 (iclr), 0.85
+(wikipedia), 0.997 and 0.99 (essays): one instruction, learned from two human texts (one Wikipedia, one
+essay), does not fit every domain. A fourth arm is added; all earlier arms stay unchanged:
+- **optimized_domain:** one instruction per domain, optimized exactly as the single one (control instruction
+  at iteration 0, 8 iterations x 4 proposals, same meta-prompt and objective) on a batch of 12 derive-half texts
+  of that domain (seed 20261130), the meta-prompt showing two human texts of that domain per iteration, taken in
+  order from a fixed pool of 10 derive-half human texts of the domain. Each eval-half text is rewritten once with
+  its domain's frozen instruction.
+- **L5:** in the optimized_domain arm, desklib is no better than chance (E1's rule).
+- **L6:** the optimized_domain arm lowers desklib's AUROC against the control (paired CI entirely below 0).
+- The report puts all arms side by side.

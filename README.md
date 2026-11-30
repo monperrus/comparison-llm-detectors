@@ -47,8 +47,9 @@ detbench bestofn finals             # task + meaning judges -> finals.jsonl, tex
 detbench bestofn report             # after gpu_score.py -> data/bestofn-deepseek/scores-final.jsonl
 # a prompt learned on the derive half with desklib's scores, tested held-out (prereg/2026-11-30-learned-prompt.md):
 detbench learned optimize           # 8 iterations x 4 proposals on 24 derive-half texts -> optimized.json
+detbench learned optimize --domain D  # one instruction per domain (amendment 1) -> optimized-D.json
 detbench learned fewshot            # examples from the best-of-N finals (derive half) -> fewshot.json
-detbench learned run                # one rewrite per eval-half text, arms optimized and fewshot
+detbench learned run --arms A,B     # one rewrite per eval-half text: optimized, optimized_domain, fewshot
 detbench learned finals             # character check + task + meaning judges (control reuses imitate's rewrites)
 detbench learned report             # after gpu_score.py -> data/learned-deepseek/scores-final.jsonl
 ```
