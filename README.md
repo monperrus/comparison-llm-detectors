@@ -142,4 +142,4 @@ final text. An invalid final went back to the last valid text.
   do: 63 verdicts failed the task judge and 63 failed the meaning judge, and 42 finals went back to an
   earlier text.
 - The price is about 11,900 rewriter calls and 83,000 desklib scores for 479 texts, all on the evaluated
-  texts themselves (white-box access to the detector's score).
+  texts themselves (query access to the detector's score, no gradients or weights).
