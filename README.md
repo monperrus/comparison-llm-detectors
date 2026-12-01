@@ -103,7 +103,8 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 [`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
 had to a detector (`detbench attacks`). The three attacks that get desklib below 45% TPR at 1% FPR all had
 desklib's score on each evaluated text: the terra and deepseek feedback loops (43.0%, 29.4%) and sentence-level
-best-of-N (1.9%, AUROC 0.652). Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
+best-of-N (1.9%, AUROC 0.652). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
+at 92.5% and 87.7%. Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
 training texts, leave desklib at 84.5–99.6% on held-out texts.
 
 What per-text access costs ([`results/query-cost.md`](results/query-cost.md), exploratory, from the same runs):
@@ -114,6 +115,9 @@ What per-text access costs ([`results/query-cost.md`](results/query-cost.md), ex
   before the validity judges.
 - **Best-of-N, valid and at the human median score (0.04):** 166 texts, a median of 147 queries each, about
   500 queries per evaded text overall.
+- **Best-of-N against the selector itself:** Fast-DetectGPT is cheaper to evade (463 texts at its human median,
+  a median of 84 queries, about 90 per evaded text); SuperAnnotate costs more (23 texts, about 3,900 queries
+  per evaded text).
 
 ## Evasion by black-box prompting (2026-11-29)
 
@@ -230,3 +234,22 @@ eval-half text once, with no detector access. The base model, with the same prom
   a model to produce them.
 - The zero-shot detectors catch the Qwen rewrites (98.8% Fast-DetectGPT) more often than deepseek's control
   rewrites (80.8%).
+
+## Best-of-N with another detector as selector, desklib never queried (2026-12-01)
+
+[`results/bestofn-fdg-deepseek.md`](results/bestofn-fdg-deepseek.md) and
+[`results/bestofn-sa-deepseek.md`](results/bestofn-sa-deepseek.md), pre-registered in
+[`prereg/2026-12-01-bestofn-selectors.md`](prereg/2026-12-01-bestofn-selectors.md). The same search as above
+(479 texts against 478 human texts), with Fast-DetectGPT or SuperAnnotate picking the candidates and the
+target at that detector's human median score. desklib scores only the finals.
+
+- The search breaks the detector it queries but not desklib. S1 and S2 (desklib no better than chance) are
+  refuted: desklib catches 92.5% [86.9, 95.4] at 1% FPR when Fast-DetectGPT selects (AUROC 0.995) and 87.7%
+  [83.5, 91.3] when SuperAnnotate selects (AUROC 0.987).
+- With Fast-DetectGPT selecting, 463/479 finals are valid and at its human median. Fast-DetectGPT falls to
+  AUROC 0.364, below chance, with TPR 0.6%. Binoculars, which scores with the same Falcon-7B pair and was
+  never queried, falls with it (0.370, 0.6%). SuperAnnotate does not move (0.990, 84.5%).
+- SuperAnnotate is harder to search: 23/479 finals reach its human median (0.037), though its TPR at 1% FPR
+  falls to 8.6% [0.0, 42.1] (AUROC 0.920). Fast-DetectGPT and Binoculars, never queried, drop to about 46%.
+- So evasion carries over between detectors that share a scoring model, and not from the zero-shot
+  detectors to the trained classifiers. desklib fell in the search above because it was the selector.
