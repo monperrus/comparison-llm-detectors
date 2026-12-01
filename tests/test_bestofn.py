@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from detbench import _bestofn as b
 from detbench._text import sha
 
@@ -80,3 +82,50 @@ def test_gen_step_keeps_only_in_bounds_candidates(tmp_path, monkeypatch) -> None
     row = json.loads((tmp_path / "cands.jsonl").read_text())
     assert len(row["cands"]) == 1 and row["cands"][0]["text"].startswith("A short rewrite.")  # long one: > 360 words
     assert b.in_bounds("w " * 240) and not b.in_bounds("w " * 239) and b.in_bounds("w " * 360)
+
+
+def _write(p, rows) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def test_load_jobs_with_another_selector(tmp_path) -> None:
+
+
+    jobs = [{"id": f"u{i}", "doc": f"d{i}", "domain": "iclr", "task": "T", "text0": f"ai {i}", "target": 0.04}
+            for i in range(3)]
+    _write(tmp_path / "evade" / "jobs.jsonl", jobs)
+    _write(tmp_path / "evade" / "loop" / "scores.jsonl", [{"id": j["id"], "round": 0, "score": 0.99} for j in jobs])
+    hum = [{"unit": f"h{i}", "doc": f"d{i}", "sha": f"h{i}", "length": "300", "domain": "iclr", "generator": "human"}
+           for i in range(3)]
+    _write(tmp_path / "units.jsonl", hum)
+    sc = [{"sha": f"h{i}", "detector": "fastdetectgpt", "score": float(i)} for i in range(3)]
+    sc += [{"sha": sha(j["text0"]), "detector": "fastdetectgpt", "score": 5.0 + k} for k, j in enumerate(jobs)]
+    _write(tmp_path / "scores-gpu.jsonl", sc)
+    d = b.load_jobs(tmp_path)  # desklib: unchanged, round-0 scores and the jobs' target
+    assert [j["score0"] for j in d] == [0.99] * 3 and d[0]["target"] == 0.04
+    f = b.load_jobs(tmp_path, "fastdetectgpt")
+    assert [j["score0"] for j in f] == [5.0, 6.0, 7.0] and all(j["target"] == 1.0 for j in f)
+
+
+def test_selector_of_records_and_refuses_a_change(tmp_path) -> None:
+    d = tmp_path / "exp"
+    assert b.selector_of(d, "superannotate") == "superannotate"
+    assert b.selector_of(d) == "superannotate"
+    with pytest.raises(ValueError):
+        b.selector_of(d, "fastdetectgpt")
+    old = tmp_path / "old"  # a run from before config.json is a desklib run
+    _write(old / "steps.jsonl", [{"step": [0, 0], "accepted": 1}])
+    assert b.selector_of(old) == "desklib" and not (old / "config.json").exists()
+
+
+def test_asked_retries() -> None:
+    n = []
+
+    def flaky(x):
+        n.append(x)
+        if len(n) < 2:
+            raise b._generate.EmptyGeneration("empty")
+        return {"valid": True}
+
+    assert b.asked(flaky, "a") == {"valid": True} and len(n) == 2

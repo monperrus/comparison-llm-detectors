@@ -45,6 +45,9 @@ detbench bestofn judge-check        # instrument check of the meaning judge; sil
 detbench bestofn run                # the search -> data/bestofn-deepseek/
 detbench bestofn finals             # task + meaning judges -> finals.jsonl, texts-final.jsonl
 detbench bestofn report             # after gpu_score.py -> data/bestofn-deepseek/scores-final.jsonl
+# the same search with another detector as selector, desklib never queried (prereg/2026-12-01-bestofn-selectors.md):
+detbench bestofn run --exp bestofn-fdg-deepseek --selector fastdetectgpt   # then finals / report with --exp
+detbench bestofn run --exp bestofn-sa-deepseek --selector superannotate
 # a prompt learned on the derive half with desklib's scores, tested held-out (prereg/2026-11-30-learned-prompt.md):
 detbench learned optimize           # 8 iterations x 4 proposals on 24 derive-half texts -> optimized.json
 detbench learned optimize --domain D  # one instruction per domain (amendment 1) -> optimized-D.json

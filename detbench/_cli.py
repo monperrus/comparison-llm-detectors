@@ -402,16 +402,20 @@ def cmd_bestofn_judge_check(args: argparse.Namespace) -> int:
 def cmd_bestofn_run(args: argparse.Namespace) -> int:
     from . import _bestofn
 
-    _bestofn.run(data_dir(), args.exp, args.workers)
+    try:
+        _bestofn.run(data_dir(), args.exp, args.workers, selector=args.selector)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
 def cmd_bestofn_finals(args: argparse.Namespace) -> int:
     from . import _bestofn
 
-    d = data_dir() / args.exp
+    # the meaning judge's instrument check is the one of prereg/2026-11-30-bestofn.md, for every selector
     if not (_evade.check_passes(read_jsonl(data_dir() / "evade" / "judge-check.jsonl"))["pass"]
-            and _bestofn.check_passes(read_jsonl(d / "judge-check.jsonl"))["pass"]):
+            and _bestofn.check_passes(read_jsonl(data_dir() / "bestofn-deepseek" / "judge-check.jsonl"))["pass"]):
         print("error: a validity judge has not passed its instrument check", file=sys.stderr)
         return 1
     rows = _bestofn.finals(data_dir(), args.exp, args.workers)
@@ -425,7 +429,7 @@ def cmd_bestofn_report(args: argparse.Namespace) -> int:
 
     s = _bestofn.build(data_dir(), Path(args.out), args.exp, args.n_boot)
     if args.json:
-        print(json.dumps({"B1": s["verdict"], "desklib_auroc": s["detectors"]["desklib"]["auroc"],
+        print(json.dumps({s["hypothesis"]: s["verdict"], "desklib_auroc": s["detectors"]["desklib"]["auroc"],
                           "desklib_tpr": s["detectors"]["desklib"]["tpr"]}))
     return 0
 
@@ -536,6 +540,12 @@ def cmd_finetune_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _bestofn_selectors() -> list[str]:
+    from . import _bestofn
+
+    return list(_bestofn.SELECTORS)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -623,15 +633,18 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_imitate_report)
-    bn = sub.add_parser("bestofn", help="sentence-level best-of-N against desklib (prereg/2026-11-30-bestofn.md)"
+    bn = sub.add_parser("bestofn", help="sentence-level best-of-N against a detector (prereg/2026-11-30-bestofn.md, "
+                        "prereg/2026-12-01-bestofn-selectors.md)"
                         ).add_subparsers(dest="bestofn_cmd", required=True)
     x = bn.add_parser("judge-check", help="instrument check of the meaning judge; silent when it passes")
     x.add_argument("--exp", default="bestofn-deepseek")
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_bestofn_judge_check)
-    x = bn.add_parser("run", help="the search; desklib scoring on gpu1 -> data/EXP/{cands,accepted,scores}.jsonl")
+    x = bn.add_parser("run", help="the search; selector scoring on gpu1 -> data/EXP/{cands,accepted,scores}.jsonl")
     x.add_argument("--exp", default="bestofn-deepseek")
+    x.add_argument("--selector", choices=sorted(_bestofn_selectors()),
+                   help="detector that scores the candidates (default desklib; stored in data/EXP/config.json)")
     x.add_argument("--workers", type=int, default=12)
     x.set_defaults(fn=cmd_bestofn_run)
     x = bn.add_parser("finals", help="task + meaning judges; final text per unit -> finals.jsonl, texts-final.jsonl")
