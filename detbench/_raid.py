@@ -144,6 +144,9 @@ def azure_complete(prompt: str, max_tokens: int) -> dict:
                 out = json.load(f)
             break
         except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")
+            if e.code == 400 and '"content_filter"' in body:  # Azure blocked the output: a final, empty answer
+                return {"text": "", "finish_reason": "content_filter", "model": None}
             if e.code != 401 or fresh:
                 raise
     ch = out["choices"][0]
@@ -167,7 +170,7 @@ def generate_deepseek(data: Path, workers: int, max_passes: int = 20) -> int:
 
         def one(x: dict) -> dict:
             res = azure_complete(x["prompt"], MAX_TOKENS)
-            if not res["text"].strip():
+            if not res["text"].strip() and res["finish_reason"] != "content_filter":
                 res = azure_complete(x["prompt"], RETRY_MAX_TOKENS)
             return {"key": x["doc"], "raw": res["text"], "finish_reason": res["finish_reason"],
                     "model_reported": res["model"]}
