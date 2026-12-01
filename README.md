@@ -61,6 +61,7 @@ detbench finetune check             # C1: the LoRA adapter is applied (after gpu
 detbench finetune ingest            # gpu1 generations -> <arm>/rewrites.jsonl
 detbench finetune finals            # character check + task + meaning judges
 detbench finetune report            # after gpu_score.py -> data/finetune-qwen38/scores-final.jsonl
+detbench attacks                    # one table of every evasion attempt -> results/attacks.md (from results/*.json)
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
@@ -86,6 +87,13 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
   1.4% Binoculars, 5.8% desklib and SuperAnnotate, 13% OpenAI RoBERTa. On ELLIPSE essays (H3) no
   zero-shot FPR gap was found.
 - RADAR was excluded: it failed the pre-registered instrument check.
+
+## All evasion attempts in one table
+
+[`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
+had to a detector (`detbench attacks`). Only attacks with desklib's score on each evaluated text get below 85%
+desklib TPR at 1% FPR. Sentence-level best-of-N is the strongest (1.9%, AUROC 0.652). Prompts, few-shot examples
+and a fine-tuned model, all learned with desklib on training texts, leave desklib at 84.5–99.6% on held-out texts.
 
 ## Evasion by black-box prompting (2026-11-29)
 

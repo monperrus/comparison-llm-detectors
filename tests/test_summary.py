@@ -1,0 +1,37 @@
+"""Tests of the attacks summary: missing results are skipped, cells come from the arm's detectors."""
+
+from __future__ import annotations
+
+import json
+
+from detbench import _summary as sm
+
+
+def _det(auroc: float, tpr: float) -> dict:
+    return {d: {"auroc": auroc, "tpr": tpr, "tpr_ci": [tpr - 0.1, tpr + 0.1], "auroc_ci": [auroc - 0.01, auroc]}
+            for d in sm.DETECTORS}
+
+
+def test_rows_skip_missing_and_pick_the_arm(tmp_path) -> None:
+    (tmp_path / "bestofn-deepseek.json").write_text(json.dumps(
+        {"n_units": 479, "final_is_original": 4, "detectors": _det(0.65, 0.02)}))
+    (tmp_path / "finetune-qwen38.json").write_text(json.dumps(
+        {"n_eval_ai": 245, "per_arm": {"finetuned": {"final_rewrites": 240}, "base": {"final_rewrites": 91}},
+         "detectors": {"finetuned": _det(0.999, 0.99), "base": _det(1.0, 1.0)}}))
+    rs = sm.rows(tmp_path, tmp_path)
+    assert [(r["file"], r["arm"]) for r in rs] == [("bestofn-deepseek", None), ("finetune-qwen38", "finetuned"),
+                                                   ("finetune-qwen38", "base")]
+    assert rs[0]["rewritten"] == 475 and rs[1]["rewritten"] == 240 and rs[1]["detectors"]["desklib"]["tpr"] == 0.99
+    md = sm.markdown(rs)
+    assert "475/479" in md and "**0.650 / 2.0**" in md and md.count("\n| ") == 1 + len(rs)  # header + one line per arm
+
+
+def test_imitate_counts_the_eval_half(tmp_path) -> None:
+    from detbench import _imitate
+
+    docs = [f"d{i}" for i in range(40)]
+    rows = [{"arm": "rules", "doc": d, "source": "rewrite"} for d in docs]
+    (tmp_path / "imitate-deepseek").mkdir()
+    (tmp_path / "imitate-deepseek" / "finals.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    n = sm._imitate_eval("rules")({}, tmp_path)
+    assert n == sum(_imitate.half(d) == "eval" for d in docs) and 0 < n < 40

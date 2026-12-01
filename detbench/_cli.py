@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks."""
 
 from __future__ import annotations
 
@@ -546,6 +546,17 @@ def _bestofn_selectors() -> list[str]:
     return list(_bestofn.SELECTORS)
 
 
+def cmd_attacks(args: argparse.Namespace) -> int:
+    from . import _summary
+
+    rs = _summary.build(Path(args.results), data_dir())
+    if args.json:
+        print(json.dumps([{k: r[k] for k in ("file", "arm", "rewritten", "n_ai")} | {
+            "desklib_auroc": r["detectors"]["desklib"]["auroc"], "desklib_tpr": r["detectors"]["desklib"]["tpr"]}
+            for r in rs]))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -701,6 +712,10 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_finetune_report)
+    x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
+    x.add_argument("--results", default="results")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_attacks)
     args = p.parse_args(argv)
     return int(args.fn(args))
 
