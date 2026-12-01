@@ -344,6 +344,17 @@ def rewrites_of(data: Path, arm: str) -> dict[str, dict]:
     return {r["key"]: r for r in _read(data / EXP / arm / "rewrites.jsonl")}
 
 
+def _asked(judge, *args, attempts: int = 3) -> dict:
+    """A judge verdict; an empty or unparsable answer is no verdict, so the question is asked again."""
+    for i in range(attempts):
+        try:
+            return judge(*args)
+        except _generate.LLMError:
+            if i == attempts - 1:
+                raise
+    raise AssertionError("unreachable")
+
+
 def finals(data: Path, workers: int) -> list[dict]:
     jobs = jobs_of(data, "eval")
     cache_f = data / EXP / "validity.jsonl"
@@ -355,8 +366,8 @@ def finals(data: Path, workers: int) -> list[dict]:
             if (arm, j["id"]) not in cache:
                 t = rw["text"]  # type: ignore[index]
                 chars = plain_chars(t)
-                tv = _evade.judge(j["task"], t) if chars else {"valid": None, "model": None}
-                mv = _bestofn.meaning(j["task"], j["text0"], t) if tv["valid"] else {"valid": None, "model": None}
+                tv = _asked(_evade.judge, j["task"], t) if chars else {"valid": None, "model": None}
+                mv = _asked(_bestofn.meaning, j["task"], j["text0"], t) if tv["valid"] else {"valid": None, "model": None}
                 row = {"arm": arm, "id": j["id"], "plain_chars": chars, "task_valid": tv["valid"],
                        "task_model": tv["model"], "meaning_valid": mv["valid"], "meaning_model": mv["model"],
                        "valid": bool(chars and tv["valid"] and mv["valid"])}

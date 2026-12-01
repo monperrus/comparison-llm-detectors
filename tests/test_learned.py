@@ -75,3 +75,17 @@ def test_domain_batch_and_human_rotation(monkeypatch) -> None:
     pool = [f"h{i}" for i in range(10)]
     assert ln.refs_for(pool, 1) == ("h0", "h1") and ln.refs_for(pool, 5) == ("h8", "h9")
     assert ln.refs_for(pool, 6) == ("h0", "h1")
+
+
+def test_asked_retries_empty_answers() -> None:
+    calls = []
+
+    def flaky(x):
+        calls.append(x)
+        if len(calls) < 3:
+            raise ln._generate.EmptyGeneration("empty")
+        return {"valid": True}
+
+    assert ln._asked(flaky, "a") == {"valid": True} and len(calls) == 3
+    with pytest.raises(ln._generate.LLMError):
+        ln._asked(lambda: (_ for _ in ()).throw(ln._generate.LLMError("x")))
