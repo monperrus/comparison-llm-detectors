@@ -1,0 +1,29 @@
+# Detector queries per text needed to evade (exploratory)
+
+From the existing runs, not pre-registered. A query is one score of one text by the attacked detector (desklib, or the selector of a best-of-N arm). Evaded: the final text is valid and at or below the human median score of the attacked detector. The loops stop after 10 rounds and the searches after 2 passes, so the curves are bounded by those budgets.
+
+## Queries per evaded text
+
+| attack | evaded | median [IQR] queries per evaded text | queries spent per text | total queries / evasions |
+|---|---|---|---|---|
+| feedback loop, Llama-3.3-70B | 0/479 | – | 10.0 | – |
+| feedback loop, gpt-5.6-terra | 65/479 | 4 [2, 6] | 9.2 | 68 |
+| feedback loop, deepseek-v4-flash | 34/479 | 6 [5, 9] | 9.7 | 137 |
+| best-of-N, deepseek-v4-flash, desklib selects | 166/479 | 147 [112, 177] | 172.8 | 499 |
+
+## Share of texts evaded within a query budget per text (%)
+
+| attack | 1 | 2 | 5 | 10 | 25 | 50 | 100 | 200 | 400 | 800 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| feedback loop, Llama-3.3-70B | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| feedback loop, gpt-5.6-terra | 2.1 | 4.0 | 9.2 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 |
+| feedback loop, deepseek-v4-flash | 0.0 | 0.4 | 2.3 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 |
+| best-of-N, deepseek-v4-flash, desklib selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.0 | 32.8 | 34.7 | 34.7 |
+
+## Best-of-N: share of texts whose search score went under the ~1%-FPR threshold (%)
+
+Search level, before the validity judges (an invalid text later walks back): the queries until the trajectory first scored at or below the attacked detector's 99th percentile of human scores.
+
+| attack | threshold | reached | median queries | 1 | 2 | 5 | 10 | 25 | 50 | 100 | 200 | 400 | 800 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| best-of-N, deepseek-v4-flash, desklib selects | 0.9430 | 473/479 | 84 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 11.7 | 74.9 | 98.5 | 98.7 | 98.7 |

@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost."""
 
 from __future__ import annotations
 
@@ -557,6 +557,15 @@ def cmd_attacks(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_querycost(args: argparse.Namespace) -> int:
+    from . import _querycost
+
+    s = _querycost.build(data_dir(), Path(args.out))
+    if args.json:
+        print(json.dumps({k: {x: v[x] for x in ("evaded", "median_evaded", "queries_per_evasion")} for k, v in s.items()}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -716,6 +725,10 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_attacks)
+    x = sub.add_parser("querycost", help="detector queries per text needed to evade -> results/query-cost.md")
+    x.add_argument("--out", default="results")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_querycost)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

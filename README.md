@@ -62,6 +62,7 @@ detbench finetune ingest            # gpu1 generations -> <arm>/rewrites.jsonl
 detbench finetune finals            # character check + task + meaning judges
 detbench finetune report            # after gpu_score.py -> data/finetune-qwen38/scores-final.jsonl
 detbench attacks                    # one table of every evasion attempt -> results/attacks.md (from results/*.json)
+detbench querycost                  # detector queries per text needed to evade -> results/query-cost.md
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
@@ -95,6 +96,15 @@ had to a detector (`detbench attacks`). The three attacks that get desklib below
 desklib's score on each evaluated text: the terra and deepseek feedback loops (43.0%, 29.4%) and sentence-level
 best-of-N (1.9%, AUROC 0.652). Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
 training texts, leave desklib at 84.5–99.6% on held-out texts.
+
+What per-text access costs ([`results/query-cost.md`](results/query-cost.md), exploratory, from the same runs):
+- **Feedback loops:** the texts they evade, they evade fast (median 4 desklib queries for terra, 6 for
+  deepseek), but only 7–14% of texts get there in 10 rounds.
+- **Best-of-N, desklib's operating threshold (score 0.943 at ~1% FPR):** the search gets 473 of 479 texts
+  under it, with a median of 84 queries per text, 75% within 100 queries. These counts are at search level,
+  before the validity judges.
+- **Best-of-N, valid and at the human median score (0.04):** 166 texts, a median of 147 queries each, about
+  500 queries per evaded text overall.
 
 ## Evasion by black-box prompting (2026-11-29)
 
