@@ -55,3 +55,21 @@ seed 20261128).
 Code: `detbench raid prepare | select | judge-check` (`detbench/_raid.py`), `detbench bestofn run --exp E --dataset raid` and
 `--rewriter gpu1:Qwen/Qwen3.8-27B`, `finals`, `report` (`detbench/_bestofn.py`); outputs under `data/raid/`,
 `data/<exp>/` and `results/<exp>.md`.
+
+## Amendment 1 (2026-12-01, before any recent-model generation, generator selection, judge check or search)
+Operator: RAID's chat models are from 2023 and their versions are unspecified; only models released in the last
+6 months (since 2026-06-01) generate starting texts (Q60.1). The rewriter is chosen for performance, not recency
+(Q60.2): deepseek-v4-flash stays. The main results keep their Llama-3.3-70B starting texts (Q60.3).
+- **Generators** (replacing gpt4, llama-chat, chatgpt): `Qwen/Qwen3.8-27B` (Hugging Face, created 2026-08-05; bf16,
+  thinking off, vLLM on gpu1, its recommended non-thinking sampling: temperature 0.7, top-p 0.8, top-k 20, seed
+  20261201) and DeepSeek-V4.1-Flash (Hugging Face `deepseek-ai/DeepSeek-V4.1-Flash`, created 2026-09-10; served by
+  the Azure AI Foundry deployment `deepseek-v4.1-flash`, model `DeepSeek-V4.1-Flash`, the endpoint's default
+  sampling and `reasoning_effort: high`, at most 4,000 tokens).
+- **Prompt:** the RAID prompt of the document, then the benchmark's length sentence with the human text's word
+  count N: "Write about N words. Output only the text itself, with no title, heading or comment."
+- **Documents and human texts:** the 480 already sampled (their eligibility also required the old generators'
+  texts; it is kept, no document is redrawn). An empty answer gets one retry with 16,000 tokens; a generation
+  without a unit text leaves that document without a text from that generator.
+- **Selection rule** unchanged (highest desklib TPR at 1% FPR, then AUROC), tie order DeepSeek-V4.1-Flash, then
+  Qwen3.8-27B; each generator is evaluated on the documents it has a unit text for.
+- The old generators' RAID texts are scored with the rest but take no part in the selection or the search.
