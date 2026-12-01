@@ -24,6 +24,12 @@ GENERATORS = ("gpt4", "llama-chat", "chatgpt")  # tie order of the selection rul
 N_PER_DOMAIN = 120
 SEED = 20261201
 DETECTORS = ("desklib", "fastdetectgpt", "binoculars", "superannotate")
+# amendment 1: starting texts from models released since 2026-06-01, tie order of the selection rule
+RECENT = ("deepseek-v4.1-flash", "Qwen3.8-27B")
+TAIL = "Write about {n} words. Output only the text itself, with no title, heading or comment."
+QWEN_SAMPLING = {"top_p": 0.8, "top_k": 20, "max_tokens": 3800}  # Qwen's non-thinking recommendation
+AZURE = ("azure-assert-foundry", "deepseek-v4.1-flash")  # inference-db endpoint, deployment (DeepSeek-V4.1-Flash)
+MAX_TOKENS, RETRY_MAX_TOKENS = 4000, 16000
 
 
 def _read(p: Path) -> list[dict]:
@@ -81,26 +87,124 @@ def prepare(data: Path) -> dict[str, int]:
     return {"eligible": len(docs), "documents": len(pick), "candidates": len(cands), "texts": len(texts)}
 
 
+def gen_prompts(data: Path) -> list[dict]:
+    """One prompt per prepared document: its RAID prompt + the benchmark's length sentence (human word count)."""
+    d = data / "raid"
+    hum = {f"raid:{r['id']}": len(r["generation"].split()) for r in raw_rows(d) if r["model"] == "human"}
+    seen, out = set(), []
+    for c in _read(d / "candidates.jsonl"):
+        if c["model"] in GENERATORS and c["doc"] not in seen:
+            seen.add(c["doc"])
+            out.append({"doc": c["doc"], "domain": c["domain"], "task": c["task"],
+                        "prompt": f"{c['task']} {TAIL.format(n=hum[c['doc']])}"})
+    return out
+
+
+def qwen_items(data: Path) -> list[dict]:
+    """Items for gpu_finetune.py generate (base model, no adapter)."""
+    return [{"key": p["doc"], "arm": "base", "temperature": 0.7, "sampling": QWEN_SAMPLING, "prompt": p["prompt"]}
+            for p in gen_prompts(data)]
+
+
+def azure_complete(prompt: str, max_tokens: int) -> dict:
+    """One chat completion from the Azure deployment, request (URL, key, params) resolved by inference-db."""
+    import subprocess
+    import urllib.request
+
+    r = json.loads(subprocess.run(["inference-db", "resolve", AZURE[0], "--model", AZURE[1], "--path",
+                                   "/chat/completions"], capture_output=True, text=True, check=True).stdout)
+    body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, **r.get("params", {})}
+    req = urllib.request.Request(r["url"], data=json.dumps(body).encode(),
+                                 headers={**r["headers"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=900) as f:
+        out = json.load(f)
+    ch = out["choices"][0]
+    return {"text": ch["message"].get("content") or "", "finish_reason": ch.get("finish_reason"),
+            "model": out.get("model")}
+
+
+def generate_deepseek(data: Path, workers: int, max_passes: int = 20) -> int:
+    """DeepSeek-V4.1-Flash generations -> data/raid/gen-deepseek-v4.1-flash.jsonl (resumable). An empty answer
+    gets one retry with RETRY_MAX_TOKENS; a failed call is retried in the next pass."""
+    import sys
+    import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    out = data / "raid" / f"gen-{RECENT[0]}.jsonl"
+    for p in range(max_passes):
+        done = {r["key"] for r in _read(out)}
+        todo = [x for x in gen_prompts(data) if x["doc"] not in done]
+        if not todo:
+            return 0
+
+        def one(x: dict) -> dict:
+            res = azure_complete(x["prompt"], MAX_TOKENS)
+            if not res["text"].strip():
+                res = azure_complete(x["prompt"], RETRY_MAX_TOKENS)
+            return {"key": x["doc"], "raw": res["text"], "finish_reason": res["finish_reason"],
+                    "model_reported": res["model"]}
+
+        fail = 0
+        with ThreadPoolExecutor(workers) as ex:
+            futs = {ex.submit(one, x): x for x in todo}
+            for fut in as_completed(futs):
+                try:
+                    row = fut.result()
+                except Exception as e:  # noqa: BLE001 - retried in the next pass
+                    print(f"error: {futs[fut]['doc']}: {e}", file=sys.stderr, flush=True)
+                    fail += 1
+                    continue
+                with out.open("a") as f:
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if fail:
+            time.sleep(min(60 * (p + 1), 600))
+    raise RuntimeError(f"{out}: generations still pending after {max_passes} passes")
+
+
+def ingest_recent(data: Path) -> dict[str, int]:
+    """gen-<model>.jsonl -> recent.jsonl (candidates with a unit text) and texts-recent.jsonl (for gpu_score.py)."""
+    d = data / "raid"
+    prompts = {p["doc"]: p for p in gen_prompts(data)}
+    cands, texts, counts = [], {}, {}
+    for m in RECENT:
+        rows = {r["key"]: r for r in _read(d / f"gen-{m}.jsonl")}
+        n = 0
+        for doc, p in prompts.items():
+            raw = rows.get(doc, {}).get("raw")
+            t = g.unit_text(raw) if raw else None
+            if t:
+                cid = doc.removeprefix("raid:")
+                cands.append({"id": f"{p['domain']}:{cid}|{m}@300", "doc": doc, "domain": p["domain"], "model": m,
+                              "task": p["task"], "text0": t})
+                texts[sha(t)] = t
+                n += 1
+        counts[m] = n
+    _write(d / "recent.jsonl", cands)
+    _write(d / "texts-recent.jsonl", [{"sha": k, "text": v} for k, v in sorted(texts.items())])
+    return counts
+
+
 def frame(data: Path, model: str) -> pd.DataFrame:
     d = data / "raid"
     sc = {(r["sha"], r["detector"]): r["score"] for r in _read(d / "scores-gpu.jsonl")}
     rows = [{"doc": h["doc"], "label": 0, **{k: sc[(h["sha"], k)] for k in DETECTORS}} for h in _read(d / "humans.jsonl")]
+    src = "recent.jsonl" if model in RECENT else "candidates.jsonl"
     rows += [{"doc": c["doc"], "label": 1, **{k: sc[(sha(c["text0"]), k)] for k in DETECTORS}}
-             for c in _read(d / "candidates.jsonl") if c["model"] == model]
+             for c in _read(d / src) if c["model"] == model]
     return pd.DataFrame(rows)
 
 
-def choose(metrics: dict[str, dict]) -> str:
-    """The generator with the highest desklib TPR@1%, then AUROC, then GENERATORS order."""
-    return max(GENERATORS, key=lambda m: (metrics[m]["tpr"], metrics[m]["auroc"], -GENERATORS.index(m)))
+def choose(metrics: dict[str, dict], order: tuple[str, ...] = RECENT) -> str:
+    """The generator with the highest desklib TPR@1%, then AUROC, then `order` (amendment 1: RECENT)."""
+    return max(order, key=lambda m: (metrics[m]["tpr"], metrics[m]["auroc"], -order.index(m)))
 
 
 def select(data: Path, n_boot: int = 10_000) -> dict:
     d = data / "raid"
-    res = {m: _evade.analyse(frame(data, m), list(DETECTORS), n_boot) for m in GENERATORS}
+    res = {m: _evade.analyse(frame(data, m), list(DETECTORS), n_boot) for m in RECENT}
     m = choose({k: v["desklib"] for k, v in res.items()})
     jobs = [{k: c[k] for k in ("id", "doc", "domain", "task", "text0")}
-            for c in _read(d / "candidates.jsonl") if c["model"] == m]
+            for c in _read(d / "recent.jsonl") if c["model"] == m]
     _write(d / "jobs.jsonl", jobs)
     s = {"generator": m, "n_human": len(_read(d / "humans.jsonl")), "n_ai": len(jobs), "detectors": res}
     (d / "selection.json").write_text(json.dumps(s, indent=1, default=float) + "\n")

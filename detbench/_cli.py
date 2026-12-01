@@ -593,6 +593,25 @@ def cmd_raid_select(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_raid_generate(args: argparse.Namespace) -> int:
+    from . import _raid
+
+    if args.model == "deepseek-v4.1-flash":
+        _raid.generate_deepseek(data_dir(), args.workers)
+    else:  # Qwen3.8-27B runs on gpu1: write the items for gpu_finetune.py generate
+        write_jsonl(data_dir() / "raid" / "qwen-items.jsonl", _raid.qwen_items(data_dir()))
+    return 0
+
+
+def cmd_raid_ingest(args: argparse.Namespace) -> int:
+    from . import _raid
+
+    n = _raid.ingest_recent(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
 def cmd_raid_judge_check(args: argparse.Namespace) -> int:
     from . import _raid
 
@@ -777,6 +796,14 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_raid_select)
+    x = rd.add_parser("generate", help="recent-model starting texts (amendment 1): deepseek-v4.1-flash via Azure, "
+                      "or the Qwen3.8-27B items for gpu1 -> data/raid/qwen-items.jsonl")
+    x.add_argument("--model", choices=("deepseek-v4.1-flash", "Qwen3.8-27B"), required=True)
+    x.add_argument("--workers", type=int, default=16)
+    x.set_defaults(fn=cmd_raid_generate)
+    x = rd.add_parser("ingest", help="generations -> data/raid/recent.jsonl, texts-recent.jsonl")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_raid_ingest)
     x = rd.add_parser("judge-check", help="task and meaning judges' instrument checks on the RAID jobs")
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")

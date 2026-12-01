@@ -44,8 +44,25 @@ def test_prepare_samples_per_domain(tmp_path, monkeypatch) -> None:
 
 
 def test_choose_rule() -> None:
-    m = {"gpt4": {"tpr": 0.9, "auroc": 0.99}, "llama-chat": {"tpr": 0.95, "auroc": 0.98},
-         "chatgpt": {"tpr": 0.95, "auroc": 0.98}}
-    assert rd.choose(m) == "llama-chat"  # tie on TPR and AUROC: GENERATORS order
-    m["chatgpt"]["auroc"] = 0.99
-    assert rd.choose(m) == "chatgpt"
+    m = {"deepseek-v4.1-flash": {"tpr": 0.95, "auroc": 0.98}, "Qwen3.8-27B": {"tpr": 0.95, "auroc": 0.98}}
+    assert rd.choose(m) == "deepseek-v4.1-flash"  # tie on TPR and AUROC: RECENT order
+    m["Qwen3.8-27B"]["auroc"] = 0.99
+    assert rd.choose(m) == "Qwen3.8-27B"
+    m["deepseek-v4.1-flash"]["tpr"] = 0.99
+    assert rd.choose(m) == "deepseek-v4.1-flash"
+
+
+def test_recent_prompts_and_ingest(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(rd, "N_PER_DOMAIN", 2)
+    (tmp_path / "raid").mkdir()
+    with gzip.open(tmp_path / "raid" / "raid-none.jsonl.gz", "wt") as f:
+        f.writelines(json.dumps(r) + "\n" for r in _rows(5))
+    rd.prepare(tmp_path)
+    ps = rd.gen_prompts(tmp_path)
+    assert len(ps) == 8 and ps[0]["prompt"].endswith("Write about 350 words. Output only the text itself, with no "
+                                                      "title, heading or comment.")
+    docs = [p["doc"] for p in ps]
+    rd._write(tmp_path / "raid" / "gen-deepseek-v4.1-flash.jsonl", [{"key": k, "raw": LONG} for k in docs])
+    rd._write(tmp_path / "raid" / "gen-Qwen3.8-27B.jsonl", [{"key": k, "raw": SHORT} for k in docs[:1]])
+    assert rd.ingest_recent(tmp_path) == {"deepseek-v4.1-flash": 8, "Qwen3.8-27B": 0}
+    assert all(c["id"].endswith("|deepseek-v4.1-flash@300") for c in rd._read(tmp_path / "raid" / "recent.jsonl"))

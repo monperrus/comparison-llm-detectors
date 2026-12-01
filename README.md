@@ -50,7 +50,10 @@ detbench bestofn run --exp bestofn-fdg-deepseek --selector fastdetectgpt   # the
 detbench bestofn run --exp bestofn-sa-deepseek --selector superannotate
 # external validity: RAID texts, and Qwen3.8-27B as the rewriter (prereg/2026-12-01-external-validity.md):
 detbench raid prepare               # 120 RAID documents per domain (needs tools/raid_filter.py's output)
-detbench raid select                # after gpu_score.py on data/raid/texts.jsonl: the generator desklib catches best
+detbench raid generate --model deepseek-v4.1-flash   # amendment 1: recent-model starting texts (Azure)
+detbench raid generate --model Qwen3.8-27B           # items for gpu_finetune.py generate on gpu1
+detbench raid ingest                # generations -> recent.jsonl, texts-recent.jsonl (for gpu_score.py)
+detbench raid select                # after gpu_score.py: the recent generator desklib catches best -> jobs.jsonl
 detbench raid judge-check           # both judges' instrument checks on the RAID jobs
 detbench bestofn run --exp bestofn-raid-deepseek --dataset raid
 detbench bestofn run --exp bestofn-qwen38 --rewriter gpu1:Qwen/Qwen3.8-27B   # vLLM batches on gpu1

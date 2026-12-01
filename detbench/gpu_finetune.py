@@ -81,7 +81,7 @@ def rename(src: Path, dst: Path) -> None:
     print(f"{n}/{len(t)} tensors renamed -> {dst}", flush=True)
 
 
-def generate(items: Path, out: Path, adapter: Path | None) -> None:
+def generate(items: Path, out: Path, adapter: Path | None, gpu_mem: float = 0.9) -> None:
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
 
@@ -92,7 +92,7 @@ def generate(items: Path, out: Path, adapter: Path | None) -> None:
     if adapter is None and any(it["arm"] != "base" for it in todo):
         raise SystemExit("error: finetuned items need --adapter")
     lora_args = {"enable_lora": True, "max_lora_rank": LORA["r"]} if adapter is not None else {}
-    llm = LLM(MODEL, max_model_len=4096, gpu_memory_utilization=0.9, seed=SEED, **lora_args)
+    llm = LLM(MODEL, max_model_len=4096, gpu_memory_utilization=gpu_mem, seed=SEED, **lora_args)
     tok = llm.get_tokenizer()
     lora = LoRARequest("finetuned", 1, str(adapter)) if adapter is not None else None
     for arm in ("base", "finetuned"):
@@ -123,13 +123,14 @@ def main() -> None:
     g.add_argument("--items", type=Path, required=True)
     g.add_argument("--out", type=Path, required=True)
     g.add_argument("--adapter", type=Path, help="LoRA adapter (renamed for vLLM); omit for the base model only")
+    g.add_argument("--gpu-mem", type=float, default=0.9, help="vLLM gpu_memory_utilization")
     args = a.parse_args()
     if args.cmd == "train":
         train(args.pairs, args.out)
     elif args.cmd == "rename":
         rename(args.src, args.dst)
     else:
-        generate(args.items, args.out, args.adapter)
+        generate(args.items, args.out, args.adapter, args.gpu_mem)
 
 
 if __name__ == "__main__":
