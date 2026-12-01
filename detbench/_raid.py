@@ -116,7 +116,7 @@ def azure_complete(prompt: str, max_tokens: int) -> dict:
     body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, **r.get("params", {})}
     req = urllib.request.Request(r["url"], data=json.dumps(body).encode(),
                                  headers={**r["headers"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=900) as f:
+    with urllib.request.urlopen(req, timeout=180) as f:  # a fresh call takes ~10 s; hung ones are retried
         out = json.load(f)
     ch = out["choices"][0]
     return {"text": ch["message"].get("content") or "", "finish_reason": ch.get("finish_reason"),
