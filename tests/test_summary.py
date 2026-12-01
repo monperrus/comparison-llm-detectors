@@ -35,3 +35,10 @@ def test_imitate_counts_the_eval_half(tmp_path) -> None:
     (tmp_path / "imitate-deepseek" / "finals.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     n = sm._imitate_eval("rules")({}, tmp_path)
     assert n == sum(_imitate.half(d) == "eval" for d in docs) and 0 < n < 40
+
+
+def test_imitate_count_fails_loudly_without_data(tmp_path) -> None:
+    import pytest
+
+    with pytest.raises(FileNotFoundError):
+        sm._imitate_eval("rules")({}, tmp_path)

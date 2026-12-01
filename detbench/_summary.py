@@ -43,8 +43,11 @@ def _imitate_eval(arm: str) -> Callable[[dict, Path], int]:
     def n(s: dict, data: Path) -> int:
         from . import _imitate
 
+        f = data / "imitate-deepseek" / "finals.jsonl"
+        if not f.exists():
+            raise FileNotFoundError(f"{f}: needed to count imitate's eval-half rewrites (set DETBENCH_DATA)")
         return sum(r["arm"] == arm and r["source"] == "rewrite" and _imitate.half(r["doc"]) == "eval"
-                   for r in _imitate._read(data / "imitate-deepseek" / "finals.jsonl"))
+                   for r in _imitate._read(f))
     return n
 
 
