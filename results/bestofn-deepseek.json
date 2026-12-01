@@ -1,6 +1,7 @@
 {
  "rewriter": "deepseek-v4-flash",
  "selector": "desklib",
+ "dataset": "benchmark",
  "target": 0.03970644064247608,
  "n_units": 479,
  "n_human": 478,
@@ -138,5 +139,7 @@
   }
  },
  "hypothesis": "B1",
- "verdict": "refuted"
+ "rule": "auroc_chance",
+ "verdict": "refuted",
+ "e1_verdict": "refuted"
 }

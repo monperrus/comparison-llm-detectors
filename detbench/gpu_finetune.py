@@ -7,7 +7,8 @@ Standalone on gpu1, recipe of kth-inference/models/Qwen3.8-27B:
     VLLM_VENV/bin/python gpu_finetune.py generate --items items.jsonl --out out.jsonl --adapter DIR/adapter-vllm
 
 pairs.jsonl: {"prompt", "completion"}; items.jsonl: {"key", "arm" ("base" or "finetuned"), "prompt",
-"temperature"}. Prompts are plain user messages; both phases render them with the chat template, thinking off.
+"temperature", optional "sampling": {top_p, top_k, max_tokens} overriding SAMPLING}. Without --adapter, generate
+runs the base model only (the best-of-N rewriter, prereg/2026-12-01-external-validity.md). Prompts are plain user messages; both phases render them with the chat template, thinking off.
 generate appends {"key", "arm", "raw"} to out.jsonl and skips keys already there (resumable).
 """
 
@@ -80,7 +81,7 @@ def rename(src: Path, dst: Path) -> None:
     print(f"{n}/{len(t)} tensors renamed -> {dst}", flush=True)
 
 
-def generate(items: Path, out: Path, adapter: Path) -> None:
+def generate(items: Path, out: Path, adapter: Path | None) -> None:
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
 
@@ -88,15 +89,18 @@ def generate(items: Path, out: Path, adapter: Path) -> None:
     todo = [it for it in _read(items) if it["key"] not in done]
     if not todo:
         return
-    llm = LLM(MODEL, enable_lora=True, max_lora_rank=LORA["r"], max_model_len=4096, gpu_memory_utilization=0.9,
-              seed=SEED)
+    if adapter is None and any(it["arm"] != "base" for it in todo):
+        raise SystemExit("error: finetuned items need --adapter")
+    lora_args = {"enable_lora": True, "max_lora_rank": LORA["r"]} if adapter is not None else {}
+    llm = LLM(MODEL, max_model_len=4096, gpu_memory_utilization=0.9, seed=SEED, **lora_args)
     tok = llm.get_tokenizer()
-    lora = LoRARequest("finetuned", 1, str(adapter))
+    lora = LoRARequest("finetuned", 1, str(adapter)) if adapter is not None else None
     for arm in ("base", "finetuned"):
         batch = [it for it in todo if it["arm"] == arm]
         if not batch:
             continue
-        params = [SamplingParams(temperature=it["temperature"], seed=SEED, **SAMPLING) for it in batch]
+        params = [SamplingParams(temperature=it["temperature"], seed=SEED, **(SAMPLING | it.get("sampling", {})))
+                  for it in batch]
         res = llm.generate([render(tok, it["prompt"]) for it in batch], params,
                            lora_request=lora if arm == "finetuned" else None)
         with out.open("a") as f:
@@ -118,7 +122,7 @@ def main() -> None:
     g = sub.add_parser("generate")
     g.add_argument("--items", type=Path, required=True)
     g.add_argument("--out", type=Path, required=True)
-    g.add_argument("--adapter", type=Path, required=True)
+    g.add_argument("--adapter", type=Path, help="LoRA adapter (renamed for vLLM); omit for the base model only")
     args = a.parse_args()
     if args.cmd == "train":
         train(args.pairs, args.out)

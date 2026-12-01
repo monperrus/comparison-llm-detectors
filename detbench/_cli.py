@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost | raid."""
 
 from __future__ import annotations
 
@@ -403,7 +403,8 @@ def cmd_bestofn_run(args: argparse.Namespace) -> int:
     from . import _bestofn
 
     try:
-        _bestofn.run(data_dir(), args.exp, args.workers, selector=args.selector)
+        _bestofn.run(data_dir(), args.exp, args.workers, selector=args.selector, rewriter=args.rewriter,
+                     dataset=args.dataset)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -418,6 +419,13 @@ def cmd_bestofn_finals(args: argparse.Namespace) -> int:
             and _bestofn.check_passes(read_jsonl(data_dir() / "bestofn-deepseek" / "judge-check.jsonl"))["pass"]):
         print("error: a validity judge has not passed its instrument check", file=sys.stderr)
         return 1
+    if _bestofn.config_of(data_dir() / args.exp)["dataset"] == "raid":
+        from . import _raid
+
+        if not _raid.checks_pass(data_dir()):
+            print("error: the judges have not passed their RAID instrument checks (detbench raid judge-check)",
+                  file=sys.stderr)
+            return 1
     rows = _bestofn.finals(data_dir(), args.exp, args.workers)
     if args.json:
         print(json.dumps({"finals": len(rows), "evaded": sum(r["evaded"] for r in rows)}))
@@ -566,6 +574,35 @@ def cmd_querycost(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_raid_prepare(args: argparse.Namespace) -> int:
+    from . import _raid
+
+    n = _raid.prepare(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
+def cmd_raid_select(args: argparse.Namespace) -> int:
+    from . import _raid
+
+    s = _raid.select(data_dir(), args.n_boot)
+    if args.json:
+        print(json.dumps({"generator": s["generator"], **{m: {k: s["detectors"][m]["desklib"][k] for k in ("tpr", "auroc")}
+                                                          for m in s["detectors"]}}, default=float))
+    return 0
+
+
+def cmd_raid_judge_check(args: argparse.Namespace) -> int:
+    from . import _raid
+
+    res = _raid.judge_check(data_dir(), _run_pool, args.workers)
+    ok = res["task"]["pass"] and res["meaning"]["pass"]
+    if args.json or not ok:
+        print(json.dumps(res))
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -665,6 +702,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--exp", default="bestofn-deepseek")
     x.add_argument("--selector", choices=sorted(_bestofn_selectors()),
                    help="detector that scores the candidates (default desklib; stored in data/EXP/config.json)")
+    x.add_argument("--rewriter", help="rewriter model (default azure/deepseek-flash; gpu1:MODEL = vLLM batch on gpu1)")
+    x.add_argument("--dataset", choices=("benchmark", "raid"), help="starting texts (default benchmark)")
     x.add_argument("--workers", type=int, default=12)
     x.set_defaults(fn=cmd_bestofn_run)
     x = bn.add_parser("finals", help="task + meaning judges; final text per unit -> finals.jsonl, texts-final.jsonl")
@@ -729,6 +768,19 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--out", default="results")
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_querycost)
+    rd = sub.add_parser("raid", help="RAID as a second dataset (prereg/2026-12-01-external-validity.md)"
+                        ).add_subparsers(dest="raid_cmd", required=True)
+    x = rd.add_parser("prepare", help="120 documents per domain -> data/raid/{humans,candidates,texts}.jsonl")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_raid_prepare)
+    x = rd.add_parser("select", help="the generator desklib catches best -> data/raid/jobs.jsonl (after gpu_score.py)")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_raid_select)
+    x = rd.add_parser("judge-check", help="task and meaning judges' instrument checks on the RAID jobs")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_raid_judge_check)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

@@ -48,6 +48,12 @@ detbench bestofn report             # after gpu_score.py -> data/bestofn-deepsee
 # the same search with another detector as selector, desklib never queried (prereg/2026-12-01-bestofn-selectors.md):
 detbench bestofn run --exp bestofn-fdg-deepseek --selector fastdetectgpt   # then finals / report with --exp
 detbench bestofn run --exp bestofn-sa-deepseek --selector superannotate
+# external validity: RAID texts, and Qwen3.8-27B as the rewriter (prereg/2026-12-01-external-validity.md):
+detbench raid prepare               # 120 RAID documents per domain (needs tools/raid_filter.py's output)
+detbench raid select                # after gpu_score.py on data/raid/texts.jsonl: the generator desklib catches best
+detbench raid judge-check           # both judges' instrument checks on the RAID jobs
+detbench bestofn run --exp bestofn-raid-deepseek --dataset raid
+detbench bestofn run --exp bestofn-qwen38 --rewriter gpu1:Qwen/Qwen3.8-27B   # vLLM batches on gpu1
 # a prompt learned on the derive half with desklib's scores, tested held-out (prereg/2026-11-30-learned-prompt.md):
 detbench learned optimize           # 8 iterations x 4 proposals on 24 derive-half texts -> optimized.json
 detbench learned optimize --domain D  # one instruction per domain (amendment 1) -> optimized-D.json

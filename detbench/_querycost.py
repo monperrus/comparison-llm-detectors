@@ -19,7 +19,9 @@ LOOPS = {"evade": "feedback loop, Llama-3.3-70B", "evade-terra": "feedback loop,
          "evade-deepseek": "feedback loop, deepseek-v4-flash"}
 SEARCHES = {"bestofn-deepseek": "best-of-N, deepseek-v4-flash, desklib selects",
             "bestofn-fdg-deepseek": "best-of-N, deepseek-v4-flash, Fast-DetectGPT selects",
-            "bestofn-sa-deepseek": "best-of-N, deepseek-v4-flash, SuperAnnotate selects"}
+            "bestofn-sa-deepseek": "best-of-N, deepseek-v4-flash, SuperAnnotate selects",
+            "bestofn-raid-deepseek": "best-of-N, deepseek-v4-flash, desklib selects, RAID texts",
+            "bestofn-qwen38": "best-of-N, Qwen3.8-27B, desklib selects"}
 
 
 def _read(p: Path) -> list[dict]:
@@ -37,16 +39,13 @@ def _step_key(step: list[int]) -> tuple[int, int]:
     return (step[0], step[1])
 
 
-def fpr1_threshold(data: Path, detector: str) -> float:
+def fpr1_threshold(data: Path, detector: str, dataset: str = "benchmark") -> float:
     """The detector's score at the 99th percentile of the primary human texts: about its 1%-FPR threshold
     (the reports' TPR uses a cross-fitted threshold; this one is for the query curve only)."""
     import numpy as np
 
-    from . import _evade
-
-    sc = {r["sha"]: r["score"] for r in _read(data / "scores-gpu.jsonl") if r["detector"] == detector}
-    hum = _evade.primary_units(_read(data / "units.jsonl"), "human")
-    return float(np.quantile([sc[u["sha"]] for u in hum], 0.99))
+    sc = {r["sha"]: r["score"] for r in _read(_bestofn.scores_file(data, dataset)) if r["detector"] == detector}
+    return float(np.quantile([sc[u["sha"]] for u in _bestofn.humans(data, dataset)], 0.99))
 
 
 def search_costs(data: Path, exp: str) -> dict:
@@ -54,11 +53,12 @@ def search_costs(data: Path, exp: str) -> dict:
     per: dict[str, list[tuple[tuple[int, int], int]]] = {}
     for r in _read(d / "cands.jsonl"):
         per.setdefault(r["id"], []).append((_step_key(r["step"]), len({c["sha"] for c in r["cands"]})))
-    sel = _bestofn.selector_of(d)
-    st = _bestofn.state(_bestofn.load_jobs(data, sel), d, sel)
+    cfg = _bestofn.config_of(d)
+    sel, ds = cfg["selector"], cfg["dataset"]
+    st = _bestofn.state(_bestofn.load_jobs(data, sel, ds), d, sel)
     st.pop("_scores")
     fin = {r["id"]: r for r in _read(d / "finals.jsonl")}
-    thr = fpr1_threshold(data, sel)
+    thr = fpr1_threshold(data, sel, ds)
     spent, evaded_at, under_thr_at = [], [], []
     for uid, s in st.items():
         q = per.get(uid, [])

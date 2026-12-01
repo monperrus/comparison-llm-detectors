@@ -1,0 +1,132 @@
+"""RAID as a second dataset for the best-of-N search (prereg/2026-12-01-external-validity.md, arm X1).
+
+prepare: from data/raid/raid-none.jsonl.gz (tools/raid_filter.py), 120 documents per domain whose human text and
+three chat-model generations all give a unit text -> humans.jsonl, candidates.jsonl, texts.jsonl (for gpu_score.py).
+select: after gpu_score.py -> scores-gpu.jsonl, the generator desklib catches best -> jobs.jsonl, selection.json.
+judge_check: the task and meaning judges' instrument checks on the RAID jobs.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import random
+from pathlib import Path
+
+import pandas as pd
+
+from . import _bestofn, _evade, _generate
+from . import gpu_evade as g
+from ._text import sha
+
+DOMAINS = ("books", "news", "reviews", "wiki")
+GENERATORS = ("gpt4", "llama-chat", "chatgpt")  # tie order of the selection rule
+N_PER_DOMAIN = 120
+SEED = 20261201
+DETECTORS = ("desklib", "fastdetectgpt", "binoculars", "superannotate")
+
+
+def _read(p: Path) -> list[dict]:
+    return _bestofn._read(p)
+
+
+def _write(p: Path, rows: list[dict]) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+
+def raw_rows(d: Path) -> list[dict]:
+    with gzip.open(d / "raid-none.jsonl.gz", "rt") as f:
+        return [json.loads(x) for x in f]
+
+
+def documents(rows: list[dict]) -> dict[str, dict]:
+    """Eligible documents: a human text in DOMAINS with a unit text, and a unit text for every generator."""
+    hum = {r["id"]: r for r in rows if r["model"] == "human" and r["domain"] in DOMAINS}
+    gen: dict[str, dict[str, dict]] = {}
+    for r in rows:
+        if r["model"] in GENERATORS and r["source_id"] in hum:
+            gen.setdefault(r["source_id"], {})[r["model"]] = r
+    out = {}
+    for i, h in hum.items():
+        units = {"human": g.unit_text(h["generation"])}
+        for m in GENERATORS:
+            units[m] = g.unit_text(gen.get(i, {}).get(m, {}).get("generation", ""))
+        if all(units.values()):
+            out[i] = {"human": h, "gen": gen[i], "units": units}
+    return out
+
+
+def prepare(data: Path) -> dict[str, int]:
+    d = data / "raid"
+    docs = documents(raw_rows(d))
+    rng = random.Random(SEED)
+    pick = [i for dom in DOMAINS for i in rng.sample(sorted(i for i, x in docs.items()
+                                                          if x["human"]["domain"] == dom), N_PER_DOMAIN)]
+    humans, cands, texts = [], [], {}
+    for i in pick:
+        x = docs[i]
+        dom, doc = x["human"]["domain"], f"raid:{i}"
+        h = x["units"]["human"]
+        humans.append({"doc": doc, "domain": dom, "sha": sha(h)})
+        texts[sha(h)] = h
+        for m in GENERATORS:
+            t = x["units"][m]
+            cands.append({"id": f"{dom}:{i}|{m}@300", "doc": doc, "domain": dom, "model": m,
+                          "task": x["gen"][m]["prompt"], "text0": t})
+            texts[sha(t)] = t
+    _write(d / "humans.jsonl", humans)
+    _write(d / "candidates.jsonl", cands)
+    _write(d / "texts.jsonl", [{"sha": k, "text": v} for k, v in sorted(texts.items())])
+    return {"eligible": len(docs), "documents": len(pick), "candidates": len(cands), "texts": len(texts)}
+
+
+def frame(data: Path, model: str) -> pd.DataFrame:
+    d = data / "raid"
+    sc = {(r["sha"], r["detector"]): r["score"] for r in _read(d / "scores-gpu.jsonl")}
+    rows = [{"doc": h["doc"], "label": 0, **{k: sc[(h["sha"], k)] for k in DETECTORS}} for h in _read(d / "humans.jsonl")]
+    rows += [{"doc": c["doc"], "label": 1, **{k: sc[(sha(c["text0"]), k)] for k in DETECTORS}}
+             for c in _read(d / "candidates.jsonl") if c["model"] == model]
+    return pd.DataFrame(rows)
+
+
+def choose(metrics: dict[str, dict]) -> str:
+    """The generator with the highest desklib TPR@1%, then AUROC, then GENERATORS order."""
+    return max(GENERATORS, key=lambda m: (metrics[m]["tpr"], metrics[m]["auroc"], -GENERATORS.index(m)))
+
+
+def select(data: Path, n_boot: int = 10_000) -> dict:
+    d = data / "raid"
+    res = {m: _evade.analyse(frame(data, m), list(DETECTORS), n_boot) for m in GENERATORS}
+    m = choose({k: v["desklib"] for k, v in res.items()})
+    jobs = [{k: c[k] for k in ("id", "doc", "domain", "task", "text0")}
+            for c in _read(d / "candidates.jsonl") if c["model"] == m]
+    _write(d / "jobs.jsonl", jobs)
+    s = {"generator": m, "n_human": len(_read(d / "humans.jsonl")), "n_ai": len(jobs), "detectors": res}
+    (d / "selection.json").write_text(json.dumps(s, indent=1, default=float) + "\n")
+    return s
+
+
+def judge_check(data: Path, run_pool, workers: int) -> dict[str, dict]:
+    """Both judges' instrument checks on the RAID jobs -> data/raid/{task,meaning}-judge-check.jsonl."""
+    d = data / "raid"
+    jobs = _read(d / "jobs.jsonl")
+    out_t, out_m, items_m = d / "task-judge-check.jsonl", d / "meaning-judge-check.jsonl", d / "meaning-items.jsonl"
+    items_t = _evade.check_items(jobs)
+    if not items_m.exists():
+        _write(items_m, _bestofn.check_items(jobs, lambda p: _generate.complete(_bestofn.CHECK_MODEL, p)["text"]))
+    done_t = {(r["kind"], r["id"]) for r in _read(out_t)}
+    run_pool([it for it in items_t if (it["kind"], it["id"]) not in done_t],
+             lambda it: {"kind": it["kind"], "id": it["id"], "expect": it["expect"],
+                         **_evade.judge(it["task"], it["text"])}, out_t, workers)
+    done_m = {(r["kind"], r["id"]) for r in _read(out_m)}
+    run_pool([it for it in _read(items_m) if (it["kind"], it["id"]) not in done_m],
+             lambda it: {"kind": it["kind"], "id": it["id"], "expect": it["expect"],
+                         **_bestofn.meaning(it["task"], it["original"], it["rewrite"])}, out_m, workers)
+    return {"task": _evade.check_passes(_read(out_t)), "meaning": _bestofn.check_passes(_read(out_m))}
+
+
+def checks_pass(data: Path) -> bool:
+    d = data / "raid"
+    return bool(_evade.check_passes(_read(d / "task-judge-check.jsonl"))["pass"]
+                and _bestofn.check_passes(_read(d / "meaning-judge-check.jsonl"))["pass"])

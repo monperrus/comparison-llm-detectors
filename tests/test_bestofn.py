@@ -129,3 +129,55 @@ def test_asked_retries() -> None:
         return {"valid": True}
 
     assert b.asked(flaky, "a") == {"valid": True} and len(n) == 2
+
+
+def test_config_defaults_and_refusal(tmp_path) -> None:
+    d = tmp_path / "x"
+    c = b.config_of(d, rewriter="gpu1:Qwen/Qwen3.8-27B", dataset="raid")
+    assert c == {"selector": "desklib", "rewriter": "gpu1:Qwen/Qwen3.8-27B", "dataset": "raid"}
+    assert b.config_of(d) == c
+    with pytest.raises(ValueError):
+        b.config_of(d, dataset="benchmark")
+    old = tmp_path / "old"  # a config.json from before rewriter/dataset existed
+    old.mkdir()
+    (old / "config.json").write_text(json.dumps({"selector": "fastdetectgpt"}))
+    assert b.config_of(old) == {"selector": "fastdetectgpt", "rewriter": b.REWRITER, "dataset": "benchmark"}
+
+
+def test_load_jobs_raid(tmp_path) -> None:
+    jobs = [{"id": f"r{i}", "doc": f"s{i}", "domain": "news", "task": "T", "text0": f"raid ai {i}"} for i in range(3)]
+    _write(tmp_path / "raid" / "jobs.jsonl", jobs)
+    _write(tmp_path / "raid" / "humans.jsonl", [{"doc": f"s{i}", "sha": f"h{i}", "domain": "news"} for i in range(3)])
+    sc = [{"sha": f"h{i}", "detector": "desklib", "score": [0.01, 0.02, 0.5][i]} for i in range(3)]
+    sc += [{"sha": sha(j["text0"]), "detector": "desklib", "score": 0.99} for j in jobs]
+    _write(tmp_path / "raid" / "scores-gpu.jsonl", sc)
+    r = b.load_jobs(tmp_path, "desklib", "raid")
+    assert [j["score0"] for j in r] == [0.99] * 3 and all(j["target"] == 0.02 for j in r)
+
+
+def test_gen_step_gpu1_batches_the_step(tmp_path, monkeypatch) -> None:
+    sent = "One. Two. Three."
+    st = {"u": {"job": {"id": "u", "task": "T"}, "text": sent, "done": False},
+          "v": {"job": {"id": "v", "task": "T"}, "text": sent, "done": False}}
+    calls = []
+
+    def fake_run(cmd):
+        calls.append(cmd)
+        if "get" in cmd and str(cmd[-2]).endswith("gen-out.jsonl"):
+            out = [{"key": "u", "raw": "Uno.\nEins."}]  # v is missing: a failed item
+            (tmp_path / "gen-out.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out))
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(b._evade_api, "_run", fake_run)
+    monkeypatch.setattr(b._evade_api.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(b, "in_bounds", lambda t: True)
+    monkeypatch.setattr(b.time, "sleep", lambda s: None)
+    fail = b.gen_step_gpu1(list(st.values()), tmp_path, (0, 1), "gpu1:Qwen/Qwen3.8-27B")
+    items = [json.loads(x) for x in (tmp_path / "gen-items.jsonl").read_text().splitlines()]
+    assert fail == 1 and [i["key"] for i in items] == ["u", "v"] and "<sentence>\nTwo.\n</sentence>" in items[0]["prompt"]
+    assert items[0]["temperature"] == b.TEMPERATURE and items[0]["sampling"] == b.GPU1_SAMPLING
+    rows = [json.loads(x) for x in (tmp_path / "cands.jsonl").read_text().splitlines()]
+    assert len(rows) == 1 and [c["text"] for c in rows[0]["cands"]] == ["One. Uno. Three.", "One. Eins. Three."]
+    assert rows[0]["model_reported"] == "gpu1:Qwen/Qwen3.8-27B"

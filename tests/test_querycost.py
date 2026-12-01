@@ -23,8 +23,8 @@ def test_loop_costs_and_curve(tmp_path) -> None:
 
 def test_search_costs_count_up_to_the_final_step(tmp_path, monkeypatch) -> None:
     jobs = [{"id": "u", "doc": "d", "domain": "x", "task": "T", "text0": "t0", "score0": 0.99, "target": 0.04}]
-    monkeypatch.setattr(qc._bestofn, "load_jobs", lambda data, sel="desklib": jobs)
-    monkeypatch.setattr(qc, "fpr1_threshold", lambda data, det: 0.5)
+    monkeypatch.setattr(qc._bestofn, "load_jobs", lambda data, sel="desklib", ds="benchmark": jobs)
+    monkeypatch.setattr(qc, "fpr1_threshold", lambda data, det, ds="benchmark": 0.5)
     d = tmp_path / "bn"
     _write(d / "cands.jsonl", [{"id": "u", "step": [0, 0], "cands": [{"sha": "a"}, {"sha": "b"}, {"sha": "b"}]},
                                {"id": "u", "step": [0, 1], "cands": [{"sha": "c"}, {"sha": "e"}]},
