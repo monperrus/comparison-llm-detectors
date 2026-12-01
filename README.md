@@ -91,9 +91,10 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 ## All evasion attempts in one table
 
 [`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
-had to a detector (`detbench attacks`). Only attacks with desklib's score on each evaluated text get below 85%
-desklib TPR at 1% FPR. Sentence-level best-of-N is the strongest (1.9%, AUROC 0.652). Prompts, few-shot examples
-and a fine-tuned model, all learned with desklib on training texts, leave desklib at 84.5–99.6% on held-out texts.
+had to a detector (`detbench attacks`). The three attacks that get desklib below 45% TPR at 1% FPR all had
+desklib's score on each evaluated text: the terra and deepseek feedback loops (43.0%, 29.4%) and sentence-level
+best-of-N (1.9%, AUROC 0.652). Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
+training texts, leave desklib at 84.5–99.6% on held-out texts.
 
 ## Evasion by black-box prompting (2026-11-29)
 
