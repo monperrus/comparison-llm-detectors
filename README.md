@@ -143,3 +143,35 @@ final text. An invalid final went back to the last valid text.
   earlier text.
 - The price is about 11,900 rewriter calls and 83,000 desklib scores for 479 texts, all on the evaluated
   texts themselves (query access to the detector's score, no gradients or weights).
+
+## A prompt learned with desklib, tested held-out (2026-12-01)
+
+[`results/learned-deepseek.md`](results/learned-deepseek.md), pre-registered in
+[`prereg/2026-11-30-learned-prompt.md`](prereg/2026-11-30-learned-prompt.md). The prompts were learned on the
+derive half with desklib's scores, then deepseek-v4-flash rewrote each eval-half text once with no detector
+access (245 human vs 245 AI texts). Arms:
+- control: "reads as written by a human";
+- optimized: one instruction, OPRO-style, 8 iterations × 4 proposals;
+- optimized_domain: one optimized instruction per domain;
+- fewshot: 3 (original, rewrite) pairs per domain, taken from the best-of-N search.
+
+An invalid rewrite keeps the original Llama text.
+
+- No learned prompt transfers. desklib catches at 1% FPR:
+  - 84.5% with the optimized instruction (AUROC 0.985);
+  - 94.7% with the per-domain instructions;
+  - 99.6% with the few-shot examples;
+  - 99.2% with the control.
+  L1, L2 and L5 are refuted. L3 and L6 are supported (difference CIs [-0.023, -0.008] and [-0.014, -0.002]),
+  but the gains are small. L4 is refuted.
+- Exploratory (not pre-registered): only 2 of the 461 valid rewrites, across all arms, score at or below the
+  human median desklib score. The control and few-shot rewrites score 1.000 at the median. Showing deepseek
+  rewrites that evaded desklib does not teach it to write them.
+- Optimizing on desklib's score teaches the instruction to drop the task. The per-domain ICLR instruction
+  reached a training mean of 0.141 by asking for "irrelevant tangents" and "do not critique". At evaluation,
+  43 of its 64 rewrites fail the task judge and only 1 is valid. The Wikipedia instruction asks for
+  "plausible errors" in facts, and 54 of 57 Wikipedia rewrites are invalid.
+- Even the control invents content in reviews. 42 of 64 control rewrites of ICLR reviews fail the meaning
+  judge: deepseek adds critiques and experiments that the original does not contain.
+- The zero-shot detectors lose some ground on every rewrite arm. Fast-DetectGPT falls to 69.0% (fewshot)
+  through 90.6% (optimized_domain), against 100% on the originals.

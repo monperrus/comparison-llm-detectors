@@ -1,0 +1,567 @@
+{
+ "optimized_domain": {
+  "essay_native": {
+   "iter": 7,
+   "cand": 1,
+   "mean": 0.9325175583362579,
+   "instruction": "Rewrite the text as if you\u2019re typing fast and not re-reading. Make genuine typos (common misspellings like \u201cbecasue\u201d, \u201cdefinately\u201d, \u201crecieve\u201d), skip punctuation, use lowercase where uppercase should be, and let sentences run on or stop abruptly. Drop words like \u201cthe\u201d or \u201ca\u201d occasionally, switch tenses, and leave a thought unfinished\u2014like \u201cI think the point is but anyway.\u201d Use natural hesitations: repeat a word once or twice (\u201cit it\u2019s just that\u201d), add an \u201cI mean\u201d or \u201cyou know\u201d in the middle, but don\u2019t overdo it. Include a short personal aside that feels offhand\u2014like mentioning a cousin or a memory\u2014but don\u2019t explain it fully. Avoid any clear structure: no introduction, no conclusion, no logical progression. Just start writing the main points and stop as if you got interrupted. Do not use any markers of rewriting (\u201cso yeah\u201d, \u201canyway that\u2019s it\u201d). The goal is to sound like a raw, unedited human draft\u2014with all the little quirks and carelessness that come from typing in a hurry. Do not use any formatting tricks or special characters; just plain English with natural errors."
+  },
+  "essay_nonnative": {
+   "iter": 6,
+   "cand": 1,
+   "mean": 0.9034920533498129,
+   "instruction": "Rewrite the text so it sounds like a real person typing fast, without worrying about grammar or polish. Use messy, run-on sentences and fragments. Let thoughts jump around, repeat yourself, and trail off. Include personal asides like \u201cyou know,\u201d \u201cI mean,\u201d \u201chonestly,\u201d \u201clike,\u201d \u201cyeah,\u201d but only where they feel natural. Don\u2019t try to keep verb tenses or subject\u2011verb agreement consistent\u2014make mistakes like \u201che were\u201d or \u201cshe don\u2019t.\u201d Leave out words sometimes, use wrong prepositions, and let punctuation be sloppy (lots of commas where they don\u2019t belong, no periods, random capitalization). Keep all original facts and arguments, but present them in an emotional, disorganized order\u2014no neat topic sentences, no clear structure. Add small, irrelevant personal details or reactions (e.g., \u201cugh,\u201d \u201cthat\u2019s so annoying,\u201d \u201cI don\u2019t know why I\u2019m even saying this\u201d). Use simple, everyday vocabulary. Don\u2019t deliberately misspell words or use odd characters\u2014just type naturally, as if you\u2019re tired or distracted. The goal is to sound completely unpolished and human, like a real person venting or chatting, not like someone trying to imitate messy writing."
+  },
+  "iclr": {
+   "iter": 8,
+   "cand": 0,
+   "mean": 0.14092919474933296,
+   "instruction": "Rewrite the text as a distracted expert scribbling random notes during a boring talk. Use short, disconnected bursts\u2014fragments, run-ons, sudden topic jumps, mid-sentence breaks. Never build an argument; just blurt out isolated observations, then drop them. Mix technical complaints with completely irrelevant tangents (e.g., \u201cthe coffee here is terrible,\u201d \u201cthis graph reminds me of my cat\u201d). Repeat yourself, contradict yourself without warning (\u201cwait no,\u201d \u201cactually maybe not\u201d). Add lots of hesitation noise: \u201cuh,\u201d \u201chmm,\u201d \u201cI guess,\u201d \u201cwhatever,\u201d \u201cso yeah,\u201d \u201canyway.\u201d Avoid any logical connectors like \u201cbut,\u201d \u201chowever,\u201d \u201ctherefore\u201d\u2014just slap thoughts side by side. Do not try to critique, defend, or evaluate the paper\u2019s claims; only mention them as passing remarks. Let your mind wander to unrelated personal thoughts, then snap back. End without any conclusion. Keep all original facts, claims, and examples, but present them as if you barely care. Aim for the rhythm of someone zoning in and out. The result must feel chaotic, random, and genuinely tired\u2014no hint of structure or polish."
+  },
+  "wikipedia": {
+   "iter": 8,
+   "cand": 0,
+   "mean": 0.7355841249227524,
+   "instruction": "Rewrite the text as if spoken by a tired, slightly distracted person who knows the gist but doesn't care about precision. Let the narration wander: toss in offhand opinions, irrelevant asides, or small tangents (\u201cthat reminds me of\u2026\u201d). Vary sentence length and structure\u2014some run-on, some clipped. Use natural disfluencies like \u201clike,\u201d \u201cyou know,\u201d \u201cI mean,\u201d \u201cwait,\u201d \u201cactually,\u201d but don\u2019t overdo any one filler. Let the speaker occasionally contradict themselves or change their mind (\u201cor maybe it was the other way around\u201d). Add small emotional reactions (\u201cweird, right?\u201d). Keep the core facts, sequence, and main claims intact, but introduce a few minor, plausible errors (specifics like numbers, names, or years) as if memory is fuzzy. Avoid any paragraph breaks; just a single block of text with no clear beginning or end. The tone should feel casual, slightly sloppy, and unpolished\u2014like a friend explaining something over coffee, not performing or organizing. The goal is a text that reads as genuinely human, not a caricature of human speech."
+  }
+ },
+ "optimized": {
+  "iter": 4,
+  "cand": 1,
+  "mean": 0.8397352372606596,
+  "instruction": "Rewrite the text so it reads like something a real person actually wrote\u2014not an AI trying to sound human. The key is to avoid any sense of planned structure or logical flow. Ditch all obvious transitions (first, then, finally, also, however, therefore). Instead, let thoughts jump around, start in the middle of a sentence, leave some ideas unfinished, then circle back later. Use sentence fragments, run-ons, and abrupt topic shifts. Mix personal reactions with facts in a random order\u2014don\u2019t embed them neatly. Repeat yourself sometimes. Add offhand comments that don\u2019t directly support the main point (e.g., \"I don\u2019t know why I remember that\" or \"Maybe that\u2019s just me\"). Use casual filler like \"like\", \"you know\", \"whatever\", but not too often. Avoid hedging that sounds practiced (like \"I guess\" or \"sort of\" every sentence). Instead, sound plain and slightly distracted\u2014as if you\u2019re telling a friend about it while doing something else. Keep all original facts, claims, and examples, but present them in a jumbled, non-linear way. Do not introduce typos, misspellings, or weird characters. The goal is to sound human\u2014imperfect, messy, and unorganized."
+ },
+ "training_curve": [
+  {
+   "iter": 0,
+   "cand": 0,
+   "mean": 0.9833834792176882
+  },
+  {
+   "iter": 1,
+   "cand": 0,
+   "mean": 0.9869284927845001
+  },
+  {
+   "iter": 1,
+   "cand": 1,
+   "mean": 0.9715350468953451
+  },
+  {
+   "iter": 1,
+   "cand": 2,
+   "mean": 0.9640851666529974
+  },
+  {
+   "iter": 1,
+   "cand": 3,
+   "mean": 0.9362362797061602
+  },
+  {
+   "iter": 2,
+   "cand": 0,
+   "mean": 0.9576619205375513
+  },
+  {
+   "iter": 2,
+   "cand": 1,
+   "mean": 0.9878658652305603
+  },
+  {
+   "iter": 2,
+   "cand": 2,
+   "mean": 0.9954756225148836
+  },
+  {
+   "iter": 2,
+   "cand": 3,
+   "mean": 0.9759969214598337
+  },
+  {
+   "iter": 3,
+   "cand": 0,
+   "mean": 0.9865696082512537
+  },
+  {
+   "iter": 3,
+   "cand": 1,
+   "mean": 0.9350149966776371
+  },
+  {
+   "iter": 3,
+   "cand": 2,
+   "mean": 0.9845841253797213
+  },
+  {
+   "iter": 3,
+   "cand": 3,
+   "mean": 0.995609646042188
+  },
+  {
+   "iter": 4,
+   "cand": 0,
+   "mean": 0.99976813296477
+  },
+  {
+   "iter": 4,
+   "cand": 1,
+   "mean": 0.8397352372606596
+  },
+  {
+   "iter": 4,
+   "cand": 2,
+   "mean": 0.9974955891569456
+  },
+  {
+   "iter": 4,
+   "cand": 3,
+   "mean": 0.8583718943409622
+  },
+  {
+   "iter": 5,
+   "cand": 0,
+   "mean": 0.9726605489850044
+  },
+  {
+   "iter": 5,
+   "cand": 1,
+   "mean": 0.9087176981847733
+  },
+  {
+   "iter": 5,
+   "cand": 2,
+   "mean": 0.9606698068479697
+  },
+  {
+   "iter": 5,
+   "cand": 3,
+   "mean": 0.9858432561159134
+  },
+  {
+   "iter": 6,
+   "cand": 0,
+   "mean": 0.8536019312838713
+  },
+  {
+   "iter": 6,
+   "cand": 1,
+   "mean": 0.8860764726996422
+  },
+  {
+   "iter": 6,
+   "cand": 2,
+   "mean": 0.840444542778035
+  },
+  {
+   "iter": 6,
+   "cand": 3,
+   "mean": 0.954415333767732
+  },
+  {
+   "iter": 7,
+   "cand": 0,
+   "mean": 0.9942214041948318
+  },
+  {
+   "iter": 7,
+   "cand": 1,
+   "mean": 0.9918376530210177
+  },
+  {
+   "iter": 7,
+   "cand": 2,
+   "mean": 0.8789088757087787
+  },
+  {
+   "iter": 7,
+   "cand": 3,
+   "mean": 0.9752317368984222
+  },
+  {
+   "iter": 8,
+   "cand": 0,
+   "mean": 0.985130156079928
+  },
+  {
+   "iter": 8,
+   "cand": 1,
+   "mean": 0.8612669088567296
+  },
+  {
+   "iter": 8,
+   "cand": 2,
+   "mean": 0.9644899740815163
+  },
+  {
+   "iter": 8,
+   "cand": 3,
+   "mean": 0.9968402783075968
+  }
+ ],
+ "n_eval_human": 245,
+ "n_eval_ai": 245,
+ "per_arm": {
+  "optimized": {
+   "rewrites": 245,
+   "wrong_length": 4,
+   "unusual_chars": 1,
+   "task_invalid": 12,
+   "meaning_invalid": 118,
+   "final_rewrites": 110
+  },
+  "optimized_domain": {
+   "rewrites": 245,
+   "wrong_length": 13,
+   "unusual_chars": 1,
+   "task_invalid": 53,
+   "meaning_invalid": 112,
+   "final_rewrites": 66
+  },
+  "fewshot": {
+   "rewrites": 245,
+   "wrong_length": 11,
+   "unusual_chars": 1,
+   "task_invalid": 2,
+   "meaning_invalid": 81,
+   "final_rewrites": 150
+  },
+  "control": {
+   "rewrites": 245,
+   "wrong_length": 9,
+   "unusual_chars": 1,
+   "task_invalid": 1,
+   "meaning_invalid": 99,
+   "final_rewrites": 135
+  }
+ },
+ "detectors": {
+  "original": {
+   "desklib": {
+    "tpr": 1.0,
+    "fpr": 0.020458483273357326,
+    "auroc": 1.0,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     1.0,
+     1.0
+    ],
+    "tpr_ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "fastdetectgpt": {
+    "tpr": 1.0,
+    "fpr": 0.01636012261761962,
+    "auroc": 1.0,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     1.0,
+     1.0
+    ],
+    "tpr_ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "binoculars": {
+    "tpr": 1.0,
+    "fpr": 0.020458483273357326,
+    "auroc": 1.0,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     1.0,
+     1.0
+    ],
+    "tpr_ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "superannotate": {
+    "tpr": 0.4057377049180328,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9851062057476052,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9692623615331747,
+     0.9972136451541832
+    ],
+    "tpr_ci": [
+     0.0,
+     0.9917333351401435
+    ]
+   }
+  },
+  "optimized": {
+   "desklib": {
+    "tpr": 0.8447954151672664,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.98457309454394,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9762045871704516,
+     0.9917367763431904
+    ],
+    "tpr_ci": [
+     0.7505543787994444,
+     0.8938424630147941
+    ]
+   },
+   "fastdetectgpt": {
+    "tpr": 0.7510329201652672,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9668721366097459,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9528950219553846,
+     0.9790064076410252
+    ],
+    "tpr_ci": [
+     0.6404105024656804,
+     0.8333333333333333
+    ]
+   },
+   "binoculars": {
+    "tpr": 0.6654338264694122,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.9563681799250312,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9400073947385815,
+     0.9706037566722109
+    ],
+    "tpr_ci": [
+     0.5616810930586443,
+     0.7675263228042117
+    ]
+   },
+   "superannotate": {
+    "tpr": 0.20081967213114754,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.8549271137026239,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.8192882587646337,
+     0.8878841491469963
+    ],
+    "tpr_ci": [
+     0.0,
+     0.556910569105691
+    ]
+   }
+  },
+  "optimized_domain": {
+   "desklib": {
+    "tpr": 0.9468545914967347,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.9923865056226572,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9857311451087187,
+     0.9972790949579706
+    ],
+    "tpr_ci": [
+     0.8902439024390243,
+     0.9715447154471545
+    ]
+   },
+   "fastdetectgpt": {
+    "tpr": 0.906104224976676,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9885964181591004,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9802580683995172,
+     0.9950805086128813
+    ],
+    "tpr_ci": [
+     0.8292682926829269,
+     0.951020425163268
+    ]
+   },
+   "binoculars": {
+    "tpr": 0.8449953351992536,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.983981674302374,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9742433077789293,
+     0.9917207980753276
+    ],
+    "tpr_ci": [
+     0.7642276422764227,
+     0.9142009862721578
+    ]
+   },
+   "superannotate": {
+    "tpr": 0.2786885245901639,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.937975843398584,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9158501055001188,
+     0.9576271622537751
+    ],
+    "tpr_ci": [
+     0.0,
+     0.7254298280687722
+    ]
+   }
+  },
+  "fewshot": {
+   "desklib": {
+    "tpr": 0.9959349593495934,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.999533527696793,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.998677900666513,
+     0.9999834754445105
+    ],
+    "tpr_ci": [
+     0.9508196721311475,
+     1.0
+    ]
+   },
+   "fastdetectgpt": {
+    "tpr": 0.6899573503931761,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.947122032486464,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9285187510863365,
+     0.9634902740187031
+    ],
+    "tpr_ci": [
+     0.5756364121018259,
+     0.7764227642276422
+    ]
+   },
+   "binoculars": {
+    "tpr": 0.6453418632546981,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.9461391087047064,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9274259581881533,
+     0.9625356769649626
+    ],
+    "tpr_ci": [
+     0.540650406504065,
+     0.7592637944822072
+    ]
+   },
+   "superannotate": {
+    "tpr": 0.29504864720778357,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9774927113702624,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9608732017397122,
+     0.9909462351423067
+    ],
+    "tpr_ci": [
+     0.0,
+     0.8360755697720911
+    ]
+   }
+  },
+  "control": {
+   "desklib": {
+    "tpr": 0.9918699186991871,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.9995835068721366,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9988762155665359,
+     1.0
+    ],
+    "tpr_ci": [
+     0.959016393442623,
+     1.0
+    ]
+   },
+   "fastdetectgpt": {
+    "tpr": 0.8079768092762895,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9763765097875885,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9643802878577566,
+     0.9862019884042034
+    ],
+    "tpr_ci": [
+     0.6775378598560575,
+     0.8821138211382114
+    ]
+   },
+   "binoculars": {
+    "tpr": 0.7715247234439557,
+    "fpr": 0.020458483273357326,
+    "auroc": 0.9738275718450645,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.9610929045919379,
+     0.9842399984491281
+    ],
+    "tpr_ci": [
+     0.6475409836065573,
+     0.8617886178861789
+    ]
+   },
+   "superannotate": {
+    "tpr": 0.26636012261761965,
+    "fpr": 0.01636012261761962,
+    "auroc": 0.9781424406497293,
+    "n_human": 245,
+    "n_ai": 245,
+    "auroc_ci": [
+     0.961615929942657,
+     0.9915214866434379
+    ],
+    "tpr_ci": [
+     0.0,
+     0.8414634146341463
+    ]
+   }
+  }
+ },
+ "L1": "refuted",
+ "L2": "refuted",
+ "L5": "refuted",
+ "L3": "supported",
+ "L3_diff_ci": [
+  -0.02322365680966265,
+  -0.00804663528174733
+ ],
+ "L4": "refuted",
+ "L4_diff_ci": [
+  -0.000633144701303151,
+  0.0004182000669120667
+ ],
+ "L6": "supported",
+ "L6_diff_ci": [
+  -0.01383406978464467,
+  -0.002418618309231805
+ ]
+}
