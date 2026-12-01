@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune."""
 
 from __future__ import annotations
 
@@ -480,6 +480,62 @@ def cmd_learned_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_finetune_prepare(args: argparse.Namespace) -> int:
+    from . import _finetune
+
+    n = _finetune.prepare(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
+def cmd_finetune_check(args: argparse.Namespace) -> int:
+    from . import _finetune
+
+    c = _finetune.check(data_dir())
+    if args.json:
+        print(json.dumps(c))
+    if not c["pass"]:
+        print(f"error: C1 fails: {c}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_finetune_ingest(args: argparse.Namespace) -> int:
+    from . import _finetune
+
+    n = _finetune.ingest(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
+def cmd_finetune_finals(args: argparse.Namespace) -> int:
+    from . import _bestofn, _finetune
+
+    if not (_evade.check_passes(read_jsonl(data_dir() / "evade" / "judge-check.jsonl"))["pass"]
+            and _bestofn.check_passes(read_jsonl(data_dir() / "bestofn-deepseek" / "judge-check.jsonl"))["pass"]):
+        print("error: a validity judge has not passed its instrument check", file=sys.stderr)
+        return 1
+    if not _finetune.check(data_dir())["pass"]:
+        print("error: C1 (adapter applied) has not passed", file=sys.stderr)
+        return 1
+    rows = _finetune.finals(data_dir(), args.workers)
+    if args.json:
+        print(json.dumps(dict(Counter(f"{r['arm']}:{r['source']}" for r in rows))))
+    return 0
+
+
+def cmd_finetune_report(args: argparse.Namespace) -> int:
+    from . import _finetune
+
+    s = _finetune.build(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({"F1": s["F1"], "F2": s["F2"],
+                          **{f"desklib_tpr_{a}": s["detectors"][a]["desklib"]["tpr"] for a in s["detectors"]}}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -612,6 +668,26 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_learned_report)
+    ft = sub.add_parser("finetune", help="a rewriter fine-tuned on best-of-N pairs, tested held-out "
+                        "(prereg/2026-12-01-finetune-rewriter.md)").add_subparsers(dest="finetune_cmd", required=True)
+    x = ft.add_parser("prepare", help="pairs, check and eval items for gpu_finetune.py -> data/finetune-qwen38/")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_finetune_prepare)
+    x = ft.add_parser("check", help="C1: the adapter is applied (after gpu_finetune.py rename + generate)")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_finetune_check)
+    x = ft.add_parser("ingest", help="eval-out.jsonl -> <arm>/rewrites.jsonl")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_finetune_ingest)
+    x = ft.add_parser("finals", help="character check + task + meaning judges -> finals.jsonl, texts-final.jsonl")
+    x.add_argument("--workers", type=int, default=6)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_finetune_finals)
+    x = ft.add_parser("report", help="results/finetune-qwen38.md + .json (after gpu_score.py)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_finetune_report)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

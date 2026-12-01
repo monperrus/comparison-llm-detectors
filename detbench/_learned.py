@@ -356,8 +356,14 @@ def _asked(judge, *args, attempts: int = 3) -> dict:
 
 
 def finals(data: Path, workers: int) -> list[dict]:
-    jobs = jobs_of(data, "eval")
-    cache_f = data / EXP / "validity.jsonl"
+    return judge_finals(data, EXP, jobs_of(data, "eval"), {a: rewrites_of(data, a) for a in ARMS}, workers)
+
+
+def judge_finals(data: Path, exp: str, jobs: list[dict], rewrites: dict[str, dict[str, dict]],
+                 workers: int) -> list[dict]:
+    """Validity of every arm's rewrite (characters, task judge, meaning judge; cached in data/exp/validity.jsonl)
+    and the final text per (arm, unit) -> data/exp/finals.jsonl and texts-final.jsonl."""
+    cache_f = data / exp / "validity.jsonl"
     cache = {(r["arm"], r["id"]): r for r in _read(cache_f)}
     lock = threading.Lock()
 
@@ -383,12 +389,11 @@ def finals(data: Path, workers: int) -> list[dict]:
 
     rows = []
     with ThreadPoolExecutor(workers) as ex:
-        for arm in ARMS:
-            rw = rewrites_of(data, arm)
+        for arm, rw in rewrites.items():
             rows += list(ex.map(lambda j, arm=arm, rw=rw: one(arm, j, rw.get(j["id"])), jobs))
     rows.sort(key=lambda r: (r["arm"], r["id"]))
-    _imitate._write(data / EXP / "finals.jsonl", rows)
-    _imitate._write(data / EXP / "texts-final.jsonl", [{"sha": s, "text": t} for s, t in sorted(
+    _imitate._write(data / exp / "finals.jsonl", rows)
+    _imitate._write(data / exp / "texts-final.jsonl", [{"sha": s, "text": t} for s, t in sorted(
         {r["sha"]: r["text"] for r in rows if r["source"] == "rewrite"}.items())])
     return rows
 
@@ -398,7 +403,12 @@ DETECTORS = _imitate.DETECTORS
 
 
 def frame(data: Path, arm: str) -> pd.DataFrame:
-    sc = {(r["sha"], r["detector"]): r["score"] for f in ("scores-gpu.jsonl", f"{EXP}/scores-final.jsonl")
+    return frame_of(data, EXP, arm)
+
+
+def frame_of(data: Path, exp: str, arm: str) -> pd.DataFrame:
+    """Eval-half human units against the arm's finals of data/exp ("original": the starting Llama texts)."""
+    sc = {(r["sha"], r["detector"]): r["score"] for f in ("scores-gpu.jsonl", f"{exp}/scores-final.jsonl")
           for r in _read(data / f)}
     units = _read(data / "units.jsonl")
     rows = [{"doc": u["doc"], "label": 0, **{d: sc[(u["sha"], d)] for d in DETECTORS}}
@@ -407,7 +417,7 @@ def frame(data: Path, arm: str) -> pd.DataFrame:
         ai = [(u["doc"], u["sha"]) for u in _evade.primary_units(units, _evade.ATTACKER)
               if _imitate.half(u["doc"]) == "eval"]
     else:
-        ai = [(r["doc"], r["sha"]) for r in _read(data / EXP / "finals.jsonl") if r["arm"] == arm]
+        ai = [(r["doc"], r["sha"]) for r in _read(data / exp / "finals.jsonl") if r["arm"] == arm]
     rows += [{"doc": d, "label": 1, **{k: sc[(s, k)] for k in DETECTORS}} for d, s in ai]
     return pd.DataFrame(rows)
 

@@ -52,6 +52,12 @@ detbench learned fewshot            # examples from the best-of-N finals (derive
 detbench learned run --arms A,B     # one rewrite per eval-half text: optimized, optimized_domain, fewshot
 detbench learned finals             # character check + task + meaning judges (control reuses imitate's rewrites)
 detbench learned report             # after gpu_score.py -> data/learned-deepseek/scores-final.jsonl
+# a rewriter fine-tuned on the best-of-N pairs, tested held-out (prereg/2026-12-01-finetune-rewriter.md):
+detbench finetune prepare           # pairs + check/eval items -> data/finetune-qwen38/ (for detbench/gpu_finetune.py)
+detbench finetune check             # C1: the LoRA adapter is applied (after gpu_finetune.py rename + generate)
+detbench finetune ingest            # gpu1 generations -> <arm>/rewrites.jsonl
+detbench finetune finals            # character check + task + meaning judges
+detbench finetune report            # after gpu_score.py -> data/finetune-qwen38/scores-final.jsonl
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
