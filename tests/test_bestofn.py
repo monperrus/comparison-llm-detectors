@@ -181,3 +181,21 @@ def test_gen_step_gpu1_batches_the_step(tmp_path, monkeypatch) -> None:
     rows = [json.loads(x) for x in (tmp_path / "cands.jsonl").read_text().splitlines()]
     assert len(rows) == 1 and [c["text"] for c in rows[0]["cands"]] == ["One. Uno. Three.", "One. Eins. Three."]
     assert rows[0]["model_reported"] == "gpu1:Qwen/Qwen3.8-27B"
+def test_a_hung_judge_call_is_asked_again(tmp_path, monkeypatch):
+    """A backend that never answers is an LLMError, so `asked` retries it instead of crashing the finals."""
+    import subprocess
+
+    from detbench import _bestofn, _generate
+
+    calls = []
+
+    def run(*a, **k):
+        calls.append(1)
+        raise subprocess.TimeoutExpired(cmd="best-effort", timeout=k["timeout"])
+
+    monkeypatch.setattr(_generate.subprocess, "run", run)
+    import pytest
+
+    with pytest.raises(_generate.LLMError, match="no answer in 600 s"):
+        _bestofn.asked(lambda: _generate.complete_tier("medium", "p"))
+    assert len(calls) == 3

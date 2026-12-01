@@ -60,10 +60,13 @@ def _complete(sel: list[str], model: str, prompt: str, max_tokens: int, timeout:
     payload: dict = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
     if temperature is not None:
         payload["temperature"] = temperature
-    r = subprocess.run(
-        [str(BEST_EFFORT), *sel], input=json.dumps(payload), capture_output=True, text=True, check=False,
-        timeout=timeout,
-    )
+    try:
+        r = subprocess.run(
+            [str(BEST_EFFORT), *sel], input=json.dumps(payload), capture_output=True, text=True, check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise LLMError(f"{model}: no answer in {timeout} s") from e
     if r.returncode != 0:
         raise LLMError(f"{model}: exit {r.returncode}: {(r.stdout + r.stderr).strip()[-300:]}")
     d = json.loads(r.stdout)
