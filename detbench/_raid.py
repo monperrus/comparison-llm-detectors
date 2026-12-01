@@ -106,18 +106,46 @@ def qwen_items(data: Path) -> list[dict]:
             for p in gen_prompts(data)]
 
 
+_RESOLVED: dict | None = None
+
+
+def _resolved(fresh: bool = False) -> dict:
+    """The Azure request (URL, key header, params) from inference-db, resolved once per process (re-resolved on
+    a 401): resolving per call under systemd and 16 threads failed for most calls."""
+    import subprocess
+    import time
+
+    global _RESOLVED
+    if _RESOLVED is None or fresh:
+        for i in range(5):
+            r = subprocess.run(["inference-db", "resolve", AZURE[0], "--model", AZURE[1], "--path",
+                                "/chat/completions"], capture_output=True, text=True, check=False)
+            if r.returncode == 0:
+                _RESOLVED = json.loads(r.stdout)
+                break
+            time.sleep(5 * (i + 1))
+        else:
+            raise RuntimeError(f"inference-db resolve failed: {r.stderr.strip()[:300]}")
+    return _RESOLVED
+
+
 def azure_complete(prompt: str, max_tokens: int) -> dict:
     """One chat completion from the Azure deployment, request (URL, key, params) resolved by inference-db."""
-    import subprocess
+    import urllib.error
     import urllib.request
 
-    r = json.loads(subprocess.run(["inference-db", "resolve", AZURE[0], "--model", AZURE[1], "--path",
-                                   "/chat/completions"], capture_output=True, text=True, check=True).stdout)
-    body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, **r.get("params", {})}
-    req = urllib.request.Request(r["url"], data=json.dumps(body).encode(),
-                                 headers={**r["headers"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=180) as f:  # a fresh call takes ~10 s; hung ones are retried
-        out = json.load(f)
+    for fresh in (False, True):
+        r = _resolved(fresh)
+        body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, **r.get("params", {})}
+        req = urllib.request.Request(r["url"], data=json.dumps(body).encode(),
+                                     headers={**r["headers"], "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=180) as f:  # a fresh call takes ~10 s; hung ones are retried
+                out = json.load(f)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 401 or fresh:
+                raise
     ch = out["choices"][0]
     return {"text": ch["message"].get("content") or "", "finish_reason": ch.get("finish_reason"),
             "model": out.get("model")}
