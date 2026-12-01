@@ -111,7 +111,8 @@ _RESOLVED: dict | None = None
 
 def _resolved(fresh: bool = False) -> dict:
     """The Azure request (URL, key header, params) from inference-db, resolved once per process (re-resolved on
-    a 401): resolving per call under systemd and 16 threads failed for most calls."""
+    a 401): each resolve runs `az ... keys list` (2-17 s under load), so resolving per call is slow and
+    multiplies one network outage into one failure per call. A failed resolve is retried with backoff."""
     import subprocess
     import time
 
