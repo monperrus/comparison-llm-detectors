@@ -184,3 +184,21 @@ An invalid rewrite keeps the original Llama text.
   judge: deepseek adds critiques and experiments that the original does not contain.
 - The zero-shot detectors lose some ground on every rewrite arm. Fast-DetectGPT falls to 69.0% (fewshot)
   through 90.6% (optimized_domain), against 100% on the originals.
+
+## A rewriter fine-tuned on the best-of-N pairs, tested held-out (2026-12-01)
+
+[`results/finetune-qwen38.md`](results/finetune-qwen38.md), pre-registered in
+[`prereg/2026-12-01-finetune-rewriter.md`](prereg/2026-12-01-finetune-rewriter.md). Qwen3.8-27B was fine-tuned
+(LoRA) on the 234 derive-half pairs of (original Llama text, best-of-N final). The model then rewrote each
+eval-half text once, with no detector access. The base model, with the same prompt and seed, is the control.
+
+- Fine-tuning does not turn the search into a reusable rewriter. desklib catches 99.2% of the fine-tuned
+  rewrites at 1% FPR (AUROC 0.999; F1 refuted), against 100% for the base model. F2 is supported by its
+  rule, but the difference is negligible (CI [-0.002, -0.000]).
+- The model learned the targets' faithfulness, not their evasion. 240 of its 245 rewrites are valid,
+  against 91 for the base model, which fails the meaning judge on 152. Yet the median desklib score of the
+  valid fine-tuned rewrites is 0.9999 (none below 0.5), while its training targets have a median of 0.068.
+  The search's edits work on one text at a time, picked by desklib's score, and 234 examples do not teach
+  a model to produce them.
+- The zero-shot detectors catch the Qwen rewrites (98.8% Fast-DetectGPT) more often than deepseek's control
+  rewrites (80.8%).
