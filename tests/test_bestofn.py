@@ -84,6 +84,29 @@ def test_gen_step_keeps_only_in_bounds_candidates(tmp_path, monkeypatch) -> None
     assert b.in_bounds("w " * 240) and not b.in_bounds("w " * 239) and b.in_bounds("w " * 360)
 
 
+def test_gen_step_a_content_filtered_call_is_final(tmp_path, monkeypatch) -> None:
+    """Azure's content filter blocks some RAID sentences on every try: no candidates, not a failure to retry."""
+    from detbench import _generate
+
+    jobs = [_job(1), _job(2)]
+    st = b.state(jobs, tmp_path)
+
+    def fake(model, prompt, max_tokens, timeout, temperature):
+        raise _generate.LLMError('m: exit 1: {"error":{"code":"content_filter","message":"blocked"}}')
+
+    monkeypatch.setattr(_generate, "complete", fake)
+    assert b.gen_step(st, tmp_path, (0, 0), 1) == 0
+    rows = [json.loads(x) for x in (tmp_path / "cands.jsonl").read_text().splitlines()]
+    assert sorted(r["id"] for r in rows) == ["u1", "u2"] and all(r["cands"] == [] for r in rows)
+    assert b.gen_step(b.state(jobs, tmp_path), tmp_path, (0, 0), 1) == 0  # nothing left to ask
+
+    def other(model, prompt, max_tokens, timeout, temperature):
+        raise _generate.LLMError("m: exit 1: read timeout")
+
+    monkeypatch.setattr(_generate, "complete", other)
+    assert b.gen_step(st, tmp_path / "x", (0, 0), 1) == 2  # any other error is still retried
+
+
 def _write(p, rows) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))

@@ -147,8 +147,13 @@ def _cands_row(s: dict, step: tuple[int, int], raw: str, model: str) -> dict:
     return {"id": s["job"]["id"], "step": list(step), "cands": cands, "raw": raw, "model_reported": model}
 
 
+CONTENT_FILTER = '"code":"content_filter"'  # in the error of a call Azure's content filter blocked
+
+
 def gen_step(st: dict, d: Path, step: tuple[int, int], workers: int, rewriter: str = REWRITER) -> int:
-    """Candidates for sentence `step[1]` of every active unit that has it; returns failed calls."""
+    """Candidates for sentence `step[1]` of every active unit that has it; returns failed calls. A call that
+    Azure's content filter blocks is final (prereg/2026-12-01-external-validity.md, amendment 2): the unit gets
+    no candidates at this step and keeps its sentence."""
     i = step[1]
     have = {r["id"] for r in _read(d / "cands.jsonl") if tuple(r["step"]) == step}
     todo = [s for k, s in st.items() if k != "_scores" and not s["done"] and k not in have
@@ -168,6 +173,9 @@ def gen_step(st: dict, d: Path, step: tuple[int, int], workers: int, rewriter: s
                 res = fut.result()
             except Exception as e:  # noqa: BLE001 - retried in the next pass of this step
                 print(f"error: {s['job']['id']} step {step}: {e}", file=sys.stderr, flush=True)
+                if CONTENT_FILTER in str(e):  # Azure blocked the answer: final, no candidates, sentence kept
+                    _append(d / "cands.jsonl", [_cands_row(s, step, "", "content_filter")])
+                    continue
                 fail += 1
                 continue
             _append(d / "cands.jsonl", [_cands_row(s, step, res["text"], res["model"])])

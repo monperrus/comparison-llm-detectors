@@ -73,3 +73,10 @@ Operator: RAID's chat models are from 2023 and their versions are unspecified; o
 - **Selection rule** unchanged (highest desklib TPR at 1% FPR, then AUROC), tie order DeepSeek-V4.1-Flash, then
   Qwen3.8-27B; each generator is evaluated on the documents it has a unit text for.
 - The old generators' RAID texts are scored with the rest but take no part in the selection or the search.
+
+## Amendment 2 (2026-12-02, during the X1 search, before any X1 final is judged or scored)
+Azure's content filter blocks some rewrite requests on RAID texts. In step (0, 15) the search asked 33 times for the
+same wiki sentence and was blocked every time, so the step could not end. As for generation (amendment 1), a
+content-filter refusal is now a final answer: that text gets no candidates at that step and keeps its sentence. It
+applies from step (0, 15) on; one earlier refusal (step (0, 3)) passed on a retry. The report counts the blocked
+calls.
