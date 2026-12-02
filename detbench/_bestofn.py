@@ -35,7 +35,9 @@ REWRITER = "azure/deepseek-flash"
 GPU1_PREFIX = "gpu1:"  # a rewriter served in batch on gpu1 by gpu_finetune.py generate (base model, no adapter)
 GPU1_SAMPLING = {"top_p": 1.0, "top_k": -1, "max_tokens": 1500}  # as the API default: only the temperature is set
 DESKLIB = _evade.TARGET_DETECTOR
-SELECTORS = {"desklib": "desklib", "fastdetectgpt": "falcon", "superannotate": "superannotate"}  # -> gpu_score group
+SELECTORS = {"desklib": "desklib", "fastdetectgpt": "falcon", "superannotate": "superannotate",
+             "desklib-defended": "desklib-defended"}  # -> gpu_score group
+DEFENDED = "desklib-defended"  # desklib fine-tuned on best-of-N texts (prereg/2026-12-02-defender.md, arm b2)
 
 SENTENCE_PROMPT = """Here is a writing task:
 
@@ -480,17 +482,28 @@ def finals(data: Path, exp: str, workers: int) -> list[dict]:
 DETECTORS = [DESKLIB, *_evade.TRANSFER]
 
 
+def detectors_of(selector: str) -> list[str]:
+    """The reported detectors: the four of every experiment, plus the selector when it is not one of them."""
+    return DETECTORS if selector in DETECTORS else [*DETECTORS, selector]
+
+
+def judged_detector(selector: str) -> str:
+    """The detector a verdict is about: the fine-tuned desklib in arm b2, else the released desklib."""
+    return DEFENDED if selector == DEFENDED else DESKLIB
+
+
 def frame(data: Path, exp: str, which: str = "final") -> pd.DataFrame:
     """The dataset's human texts + one text per starting unit: its final ("final") or its original ("original")."""
-    ds = config_of(data / exp)["dataset"]
+    cfg = config_of(data / exp)
+    ds, dets = cfg["dataset"], detectors_of(cfg["selector"])
     sc = {(r["sha"], r["detector"]): r["score"] for f in (scores_file(data, ds), data / exp / "scores-final.jsonl")
           for r in _read(f)}
-    rows = [{"doc": u["doc"], "label": 0, **{k: sc[(u["sha"], k)] for k in DETECTORS}} for u in humans(data, ds)]
+    rows = [{"doc": u["doc"], "label": 0, **{k: sc[(u["sha"], k)] for k in dets}} for u in humans(data, ds)]
     if which == "final":
         ai = [(r["doc"], r["sha"]) for r in _read(data / exp / "finals.jsonl")]
     else:
         ai = [(j["doc"], sha(j["text0"])) for j in load_jobs(data, DESKLIB, ds)]
-    rows += [{"doc": doc, "label": 1, **{k: sc[(h, k)] for k in DETECTORS}} for doc, h in ai]
+    rows += [{"doc": doc, "label": 1, **{k: sc[(h, k)] for k in dets}} for doc, h in ai]
     return pd.DataFrame(rows)
 
 
@@ -500,11 +513,12 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
     fin = _read(data / exp / "finals.jsonl")
     cands = _read(data / exp / "cands.jsonl")
     val = _read(data / exp / "validity.jsonl")
-    after = _evade.analyse(frame(data, exp), DETECTORS, n_boot)
     cfg = config_of(data / exp)
     sel, ds = cfg["selector"], cfg["dataset"]
+    dets, judged = detectors_of(sel), judged_detector(sel)
+    after = _evade.analyse(frame(data, exp), dets, n_boot)
     before = _evade.analyse(_report_evade.frame(data, which="round0") if ds == "benchmark" else
-                            frame(data, exp, "original"), DETECTORS, n_boot)
+                            frame(data, exp, "original"), dets, n_boot)
     hyp, rule = HYPOTHESES.get(exp, (HYPOTHESIS.get(sel, "B1"), "auroc_chance"))
     s = {"rewriter": REWRITER_NAMES.get(cfg["rewriter"], cfg["rewriter"]), "selector": sel, "dataset": ds,
          "target": load_jobs(data, sel, ds)[0]["target"],
@@ -518,8 +532,8 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
          "judged": len(val), "task_invalid": sum(v["task_valid"] is False for v in val),
          "meaning_invalid": sum(v["meaning_valid"] is False for v in val),
          "detectors": after, "before": before,
-         "hypothesis": hyp, "rule": rule, "verdict": verdict(rule, after[DESKLIB]),
-         "e1_verdict": _evade.e1_verdict(after[DESKLIB]["auroc_ci"])}
+         "hypothesis": hyp, "rule": rule, "verdict": verdict(rule, after[judged]),
+         "e1_verdict": _evade.e1_verdict(after[judged]["auroc_ci"])}
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{exp}.json").write_text(json.dumps(s, indent=1, default=float) + "\n")
     (out / f"{exp}.md").write_text(markdown(s))
@@ -528,13 +542,15 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
 
 HYPOTHESIS = {"desklib": "B1", "fastdetectgpt": "S1", "superannotate": "S2"}
 # prereg/2026-12-01-external-validity.md: the operating point is broken (TPR@1% CI upper bound <= 10%)
-HYPOTHESES = {"bestofn-raid-deepseek": ("X1", "tpr_below_10"), "bestofn-qwen38": ("X2", "tpr_below_10")}
-RULE_TEXT = {"auroc_chance": "desklib no better than chance", "tpr_below_10": "desklib TPR@1% CI upper bound <= 10%"}
+HYPOTHESES = {"bestofn-raid-deepseek": ("X1", "tpr_below_10"), "bestofn-qwen38": ("X2", "tpr_below_10"),
+              "bestofn-defended": ("D3", "defended_tpr_below_10")}  # prereg/2026-12-02-defender.md
+RULE_TEXT = {"auroc_chance": "desklib no better than chance", "tpr_below_10": "desklib TPR@1% CI upper bound <= 10%",
+             "defended_tpr_below_10": "fine-tuned desklib TPR@1% CI upper bound <= 10%"}
 REWRITER_NAMES = {REWRITER: "deepseek-v4-flash", "gpu1:Qwen/Qwen3.8-27B": "Qwen3.8-27B"}
 
 
 def verdict(rule: str, desklib: dict) -> str:
-    if rule == "tpr_below_10":
+    if rule in ("tpr_below_10", "defended_tpr_below_10"):
         return "supported" if desklib["tpr_ci"][1] <= 0.10 else "refuted"
     return _evade.e1_verdict(desklib["auroc_ci"])
 
@@ -544,13 +560,16 @@ def markdown(s: dict) -> str:
     sel = s.get("selector", DESKLIB)
     ds = s.get("dataset", "benchmark")
     external = s.get("hypothesis", "B1").startswith("X")
-    pre = ("prereg/2026-12-01-external-validity.md" if external else
+    pre = ("prereg/2026-12-02-defender.md" if sel == DEFENDED else
+           "prereg/2026-12-01-external-validity.md" if external else
            "prereg/2026-11-30-bestofn.md" if sel == DESKLIB else "prereg/2026-12-01-bestofn-selectors.md")
     title = (f"against desklib, rewriter {s['rewriter']}" if sel == DESKLIB else
+             f"against the fine-tuned desklib ({DEFENDED}), rewriter {s['rewriter']}" if sel == DEFENDED else
              f"with {sel} as selector, desklib never queried, rewriter {s['rewriter']}")
-    if ds != "benchmark":
+    if ds not in ("benchmark", "defended"):
         title += f", {ds.upper()} texts"
-    texts = "Llama 300-word texts" if ds == "benchmark" else f"{ds.upper()} 300-word texts"
+    texts = ("Llama 300-word texts" if ds == "benchmark" else "eval-half Llama 300-word texts" if ds == "defended"
+             else f"{ds.upper()} 300-word texts")
     L = [f"# Sentence-level best-of-N {title} ({pre})", "",
          (f"{s['n_units']} {texts} against {s['n_human']} human texts. {N_CANDS} rewrites per sentence "
           f"(temperature {TEMPERATURE}), the lowest {sel} score kept, up to {PASSES} passes, stop at the human "

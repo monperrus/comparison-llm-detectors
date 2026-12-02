@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost | raid | email."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | defend | attacks | querycost | raid | email."""
 
 from __future__ import annotations
 
@@ -548,6 +548,26 @@ def cmd_finetune_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_defend_prepare(args: argparse.Namespace) -> int:
+    from . import _defender
+
+    n = _defender.prepare(data_dir())
+    print(json.dumps(n) if args.json else "\n".join(f"{k}: {v}" for k, v in n.items()))
+    return 0
+
+
+def cmd_defend_report(args: argparse.Namespace) -> int:
+    from . import _defender
+
+    s = _defender.build(data_dir(), Path(args.out), args.n_boot)
+    n = _defender.selector_scores(data_dir())
+    if args.json:
+        print(json.dumps({"D1": s["D1"], "D2": s["D2"], "b2_scores": n,
+                          **{f"defended_tpr_{ds}_{k}": x["desklib-defended"]["tpr"]
+                             for ds, ks in s["finetuned"].items() for k, x in ks.items()}}))
+    return 0
+
+
 def _bestofn_selectors() -> list[str]:
     from . import _bestofn
 
@@ -810,7 +830,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--selector", choices=sorted(_bestofn_selectors()),
                    help="detector that scores the candidates (default desklib; stored in data/EXP/config.json)")
     x.add_argument("--rewriter", help="rewriter model (default azure/deepseek-flash; gpu1:MODEL = vLLM batch on gpu1)")
-    x.add_argument("--dataset", choices=("benchmark", "raid"), help="starting texts (default benchmark)")
+    x.add_argument("--dataset", choices=("benchmark", "raid", "defended"),
+                   help="starting texts (default benchmark; defended: eval-half benchmark, `detbench defend`)")
     x.add_argument("--workers", type=int, default=12)
     x.set_defaults(fn=cmd_bestofn_run)
     x = bn.add_parser("finals", help="task + meaning judges; final text per unit -> finals.jsonl, texts-final.jsonl")
@@ -867,6 +888,17 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_finetune_report)
+    df = sub.add_parser("defend", help="recalibrate or fine-tune desklib on best-of-N texts "
+                        "(prereg/2026-12-02-defender.md)").add_subparsers(dest="defend_cmd", required=True)
+    x = df.add_parser("prepare", help="derive/eval split -> data/defender/{train,eval,texts}.jsonl, data/defended/")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_prepare)
+    x = df.add_parser("report", help="D1, D2 -> results/defender.md + .json; data/defended/scores-gpu.jsonl for b2 "
+                      "(after gpu_score.py --groups desklib,desklib-defended on defender/texts.jsonl)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_report)
     x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")
