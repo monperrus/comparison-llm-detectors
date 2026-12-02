@@ -3,7 +3,7 @@
 Each row is one arm of one experiment: what rewrote the starting Llama-3.3-70B texts, what access to a detector
 it had, how many texts ended as a (valid) rewrite, and each detector's AUROC and TPR at 1% FPR on the final
 texts. Arms keep the population of their own report: the loops and the best-of-N searches use all 479 starting
-texts against the 478 primary human texts; the imitate, learned-prompt and fine-tune arms use the eval half
+texts against the 478 primary human texts (the RAID search: 480 RAID documents); the imitate, learned-prompt and fine-tune arms use the eval half
 (245 against 245). Missing result files are skipped, so the table grows as experiments finish.
 """
 
@@ -75,6 +75,9 @@ ARMS = [
         _valid, _all),
     Arm("bestofn-deepseek", None, "sentence best-of-N, desklib selects", "deepseek-v4-flash", PER_TEXT,
         _changed, _all),
+    Arm("bestofn-qwen38", None, "sentence best-of-N, desklib selects", "Qwen3.8-27B", PER_TEXT, _changed, _all),
+    Arm("bestofn-raid-deepseek", None, "sentence best-of-N, desklib selects, RAID texts", "deepseek-v4-flash",
+        PER_TEXT, _changed, _all),
     Arm("bestofn-fdg-deepseek", None, "sentence best-of-N, Fast-DetectGPT selects", "deepseek-v4-flash",
         PER_TEXT_OTHER, _changed, _all),
     Arm("bestofn-sa-deepseek", None, "sentence best-of-N, SuperAnnotate selects", "deepseek-v4-flash",
@@ -119,6 +122,8 @@ def markdown(rs: list[dict]) -> str:
           "to a detector. \"Rewritten\" counts final texts that are a valid rewrite (an invalid one keeps the "
           "original); the loops count judged-valid finals."), "",
          ("Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the "
+          "RAID row uses 480 Qwen3.8-27B texts written for RAID prompts against their 480 RAID human texts "
+          "(before: desklib AUROC 1.000, TPR@1% 100%); the "
           "other rows use the held-out eval half (245 against 245). Validity also differs: the loops and imitate "
           "use the task judge, the later experiments the task and meaning judges."), ""]
     L += ["| attack | rewriter | detector access | rewritten | desklib | Fast-DetectGPT | Binoculars | SuperAnnotate |",

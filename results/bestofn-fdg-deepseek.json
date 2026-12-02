@@ -8,6 +8,7 @@
  "evaded": 463,
  "calls": 5990,
  "candidates": 41816,
+ "blocked": 0,
  "accepted_steps": 5391,
  "final_is_original": 1,
  "final_walked_back": 15,

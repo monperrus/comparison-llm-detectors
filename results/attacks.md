@@ -2,7 +2,7 @@
 
 Descriptive summary of the per-experiment reports (not pre-registered). Starting texts: Llama-3.3-70B 300-word texts, which every detector catches (desklib AUROC 1.000, TPR@1% 100%). A cell is AUROC / TPR at 1% FPR; for desklib, with the 95% CI of the TPR. Rows are ordered by the access the attack had to a detector. "Rewritten" counts final texts that are a valid rewrite (an invalid one keeps the original); the loops count judged-valid finals.
 
-Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the other rows use the held-out eval half (245 against 245). Validity also differs: the loops and imitate use the task judge, the later experiments the task and meaning judges.
+Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the RAID row uses 480 Qwen3.8-27B texts written for RAID prompts against their 480 RAID human texts (before: desklib AUROC 1.000, TPR@1% 100%); the other rows use the held-out eval half (245 against 245). Validity also differs: the loops and imitate use the task judge, the later experiments the task and meaning judges.
 
 | attack | rewriter | detector access | rewritten | desklib | Fast-DetectGPT | Binoculars | SuperAnnotate |
 |---|---|---|---|---|---|---|---|
@@ -10,6 +10,8 @@ Populations differ: the loops and best-of-N searches use all 479 texts against 4
 | feedback loop, 10 rounds ([evasion-terra](evasion-terra.md)) | gpt-5.6-terra | desklib's score on each evaluated text | 479/479 | **0.828 / 43.0** [37.1, 49.2] | 0.441 / 1.0 | 0.442 / 1.0 | 0.832 / 0.0 |
 | feedback loop, 10 rounds ([evasion-deepseek](evasion-deepseek.md)) | deepseek-v4-flash | desklib's score on each evaluated text | 479/479 | **0.857 / 29.4** [20.9, 37.1] | 0.708 / 17.3 | 0.694 / 12.9 | 0.645 / 0.2 |
 | sentence best-of-N, desklib selects ([bestofn-deepseek](bestofn-deepseek.md)) | deepseek-v4-flash | desklib's score on each evaluated text | 479/479 | **0.652 / 1.9** [0.8, 4.6] | 0.501 / 2.3 | 0.497 / 1.3 | 0.965 / 47.4 |
+| sentence best-of-N, desklib selects ([bestofn-qwen38](bestofn-qwen38.md)) | Qwen3.8-27B | desklib's score on each evaluated text | 450/479 | **0.715 / 31.3** [26.9, 35.8] | 0.579 / 33.4 | 0.571 / 31.7 | 0.955 / 47.6 |
+| sentence best-of-N, desklib selects, RAID texts ([bestofn-raid-deepseek](bestofn-raid-deepseek.md)) | deepseek-v4-flash | desklib's score on each evaluated text | 473/480 | **0.595 / 4.2** [2.3, 6.0] | 0.481 / 6.5 | 0.466 / 5.0 | 0.843 / 14.8 |
 | sentence best-of-N, Fast-DetectGPT selects ([bestofn-fdg-deepseek](bestofn-fdg-deepseek.md)) | deepseek-v4-flash | another detector's score on each evaluated text; desklib never queried | 478/479 | **0.995 / 92.5** [86.9, 95.4] | 0.364 / 0.6 | 0.370 / 0.6 | 0.990 / 84.5 |
 | sentence best-of-N, SuperAnnotate selects ([bestofn-sa-deepseek](bestofn-sa-deepseek.md)) | deepseek-v4-flash | another detector's score on each evaluated text; desklib never queried | 479/479 | **0.987 / 87.7** [83.5, 91.3] | 0.849 / 47.6 | 0.850 / 45.5 | 0.920 / 8.6 |
 | learned instruction (OPRO) ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 110/245 | **0.985 / 84.5** [75.1, 89.4] | 0.967 / 75.1 | 0.956 / 66.5 | 0.855 / 20.1 |

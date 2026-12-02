@@ -511,6 +511,7 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
          "n_units": len(fin), "n_human": int((frame(data, exp).label == 0).sum()),
          "evaded": sum(r["evaded"] for r in fin), "calls": len(cands),
          "candidates": sum(len(r["cands"]) for r in cands),
+         "blocked": sum(r.get("model_reported") == "content_filter" for r in cands),
          "accepted_steps": len(_read(data / exp / "accepted.jsonl")),
          "final_is_original": sum(r["k"] == 0 for r in fin),
          "final_walked_back": sum(0 < r["k"] < r["steps"] for r in fin),
@@ -556,7 +557,8 @@ def markdown(s: dict) -> str:
           "median score."), "",
          f"- Evaded (final {sel} <= target, valid): {s['evaded']}/{s['n_units']}",
          (f"- Rewriter calls: {s['calls']}, candidates scored: {s['candidates']}, sentence replacements kept: "
-          f"{s['accepted_steps']}"),
+          f"{s['accepted_steps']}" + (f"; calls blocked by Azure's content filter (no candidates, sentence kept): "
+                                      f"{s['blocked']}" if s.get("blocked") else "")),
          (f"- Validity: {s['judged']} verdicts, {s['task_invalid']} fail the task judge, {s['meaning_invalid']} fail "
           f"the meaning judge; finals walked back to an earlier text: {s['final_walked_back']}, back to the "
           f"original: {s['final_is_original']}"),

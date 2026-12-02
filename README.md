@@ -101,9 +101,9 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 ## All evasion attempts in one table
 
 [`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
-had to a detector (`detbench attacks`). The three attacks that get desklib below 45% TPR at 1% FPR all had
+had to a detector (`detbench attacks`). The attacks that get desklib below 45% TPR at 1% FPR all had
 desklib's score on each evaluated text: the terra and deepseek feedback loops (43.0%, 29.4%) and sentence-level
-best-of-N (1.9%, AUROC 0.652). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
+best-of-N (1.9%, AUROC 0.652; 4.2% on RAID texts; 31.3% with Qwen3.8-27B as rewriter). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
 at 92.5% and 87.7%. Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
 training texts, leave desklib at 84.5–99.6% on held-out texts.
 
@@ -118,6 +118,9 @@ What per-text access costs ([`results/query-cost.md`](results/query-cost.md), ex
 - **Best-of-N against the selector itself:** Fast-DetectGPT is cheaper to evade (463 texts at its human median,
   a median of 84 queries, about 90 per evaded text); SuperAnnotate costs more (23 texts, about 3,900 queries
   per evaded text).
+- **External validity:** on RAID, all 480 texts go under desklib's ~1%-FPR threshold (0.786) at search level,
+  with a median of 70 queries; about 350 queries per valid text at the human median. With Qwen3.8-27B as
+  rewriter, 477/479 at search level (median 70), but about 430 queries per valid text at the human median.
 
 ## Evasion by black-box prompting (2026-11-29)
 
@@ -253,3 +256,24 @@ target at that detector's human median score. desklib scores only the finals.
   falls to 8.6% [0.0, 42.1] (AUROC 0.920). Fast-DetectGPT and Binoculars, never queried, drop to about 46%.
 - So evasion carries over between detectors that share a scoring model, and not from the zero-shot
   detectors to the trained classifiers. desklib fell in the search above because it was the selector.
+
+## Best-of-N on RAID, and with Qwen3.8-27B as rewriter (2026-12-02)
+
+[`results/bestofn-raid-deepseek.md`](results/bestofn-raid-deepseek.md) and
+[`results/bestofn-qwen38.md`](results/bestofn-qwen38.md), pre-registered in
+[`prereg/2026-12-01-external-validity.md`](prereg/2026-12-01-external-validity.md) with two amendments. Each arm
+changes one thing in the search above (desklib selects); the prediction is that desklib's TPR at 1% FPR on the
+finals has a 95% CI upper bound of at most 10%.
+
+- **X1, RAID texts (supported).** 480 RAID documents (books, news, reviews, wiki), desklib's training data;
+  starting texts written by Qwen3.8-27B for the RAID prompts, the recent model desklib caught best (100%).
+  desklib falls to 4.2% [2.3, 6.0] (AUROC 0.595), with 218/480 finals valid and at the human median.
+  Fast-DetectGPT and Binoculars, never queried, fall below chance (AUROC 0.481, 0.466). Being trained on these
+  documents does not protect desklib.
+- **X2, Qwen3.8-27B as rewriter (refuted).** desklib still catches 31.3% [26.9, 35.8] (AUROC 0.715). Qwen's
+  low-scoring rewrites mostly break the task: 1,579 verdicts fail the task judge and 757 the meaning judge,
+  and 298 finals walk back (29 to the original). 148/479 end valid at the human median, against 166 with
+  deepseek. The attack needs a rewriter that writes valid, low-scoring sentences, not just many queries.
+- Azure's content filter blocked some deepseek rewrites of RAID sentences; such a call yields no candidates and
+  the sentence stays (amendment 2, counted in the X1 report).
+

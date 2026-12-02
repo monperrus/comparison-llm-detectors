@@ -12,6 +12,8 @@ From the existing runs, not pre-registered. A query is one score of one text by 
 | best-of-N, deepseek-v4-flash, desklib selects | 166/479 | 147 [112, 177] | 172.8 | 499 |
 | best-of-N, deepseek-v4-flash, Fast-DetectGPT selects | 463/479 | 84 [77, 91] | 87.3 | 90 |
 | best-of-N, deepseek-v4-flash, SuperAnnotate selects | 23/479 | 133 [112, 161] | 187.0 | 3,894 |
+| best-of-N, deepseek-v4-flash, desklib selects, RAID texts | 218/480 | 140 [112, 168] | 157.5 | 347 |
+| best-of-N, Qwen3.8-27B, desklib selects | 148/479 | 123 [98, 150] | 132.6 | 429 |
 
 ## Share of texts evaded within a query budget per text (%)
 
@@ -23,6 +25,8 @@ From the existing runs, not pre-registered. A query is one score of one text by 
 | best-of-N, deepseek-v4-flash, desklib selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.0 | 32.8 | 34.7 | 34.7 |
 | best-of-N, deepseek-v4-flash, Fast-DetectGPT selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.2 | 86.0 | 96.7 | 96.7 | 96.7 |
 | best-of-N, deepseek-v4-flash, SuperAnnotate selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.8 | 4.8 | 4.8 | 4.8 |
+| best-of-N, deepseek-v4-flash, desklib selects, RAID texts | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 7.9 | 42.9 | 45.4 | 45.4 |
+| best-of-N, Qwen3.8-27B, desklib selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.2 | 8.1 | 30.3 | 30.9 | 30.9 |
 
 ## Best-of-N: share of texts whose search score went under the ~1%-FPR threshold (%)
 
@@ -33,3 +37,5 @@ Search level, before the validity judges (an invalid text later walks back): the
 | best-of-N, deepseek-v4-flash, desklib selects | 0.9430 | 473/479 | 84 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 11.7 | 74.9 | 98.5 | 98.7 | 98.7 |
 | best-of-N, deepseek-v4-flash, Fast-DetectGPT selects | 2.3978 | 479/479 | 63 | 0.0 | 0.0 | 0.0 | 0.0 | 0.2 | 17.1 | 99.8 | 100.0 | 100.0 | 100.0 |
 | best-of-N, deepseek-v4-flash, SuperAnnotate selects | 0.7294 | 438/479 | 42 | 15.9 | 15.9 | 15.9 | 21.1 | 33.4 | 51.6 | 80.2 | 91.4 | 91.4 | 91.4 |
+| best-of-N, deepseek-v4-flash, desklib selects, RAID texts | 0.7861 | 480/480 | 70 | 0.0 | 0.0 | 0.0 | 0.0 | 1.5 | 21.9 | 86.0 | 100.0 | 100.0 | 100.0 |
+| best-of-N, Qwen3.8-27B, desklib selects | 0.9430 | 477/479 | 70 | 0.0 | 0.0 | 0.0 | 0.0 | 0.8 | 17.7 | 94.8 | 99.6 | 99.6 | 99.6 |
