@@ -75,7 +75,7 @@ detbench querycost                  # detector queries per text needed to evade 
 ```
 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
-(H100 used here); `tools/gpu1_files.py` moves files to and from a Jupyter server.
+(H100 used here); `tools/gpu1_files.py` moves files to and from a Jupyter server (it runs `gpu1_files.py` from [ASSERT-KTH/gpu1](https://github.com/ASSERT-KTH/gpu1), which must be on `PATH` or in `$GPU1_FILES`).
 
 ## Findings (2026-11-28)
 
