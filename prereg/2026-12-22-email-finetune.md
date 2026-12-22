@@ -106,3 +106,13 @@ semicolons into commas, drops double quotes and ellipses, writes acronyms with o
 letter and ends every text with a full stop (or its own ! or ?): the format check falls to about 0.62. The briefs and
 prompts do not change, so these emails are kept, normalised again from the raw answers.
 Also reported, not predicted: A1 on the emails as received, to show whether normalising handicaps the released desklib.
+
+## Amendment 3 (2026-12-22, all emails generated, before any training or detector score)
+- 2,435 of 2,460 emails: 25 were dropped after three tries (22 empty or too short or cut, 3 time-outs; 23 of them
+  azure/deepseek-flash, which has 283 training and 94 test emails; composer-2.5 has 298 training emails).
+- The human mails, extracted again with the final normalisation, are 1,652 train, 250 validation, 343 test.
+- On the full set the format check gave AUROC 0.609 and the topic check 0.6508, above the limit. The training rows are
+  therefore sampled by topic: in each tenth of a topic-only score (5-fold, training rows only), texts are dropped until
+  human and AI have their overall proportions. This leaves 878 human and 788 AI training texts. The test set does not
+  change. The checks, trained on these rows, give 0.554 (format) and 0.627 (topic): both pass.
+- A2 trains on these rows, with the settings above (2 epochs of 8,000 draws, so each text is drawn about 10 times).

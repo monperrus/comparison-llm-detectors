@@ -131,3 +131,13 @@ def test_report_end_to_end(tmp_path: Path) -> None:
     assert s["arms"]["A1"]["test_only"]["flagged"] < 0.10  # the 1% threshold rests on 2 of 200 mails
     assert s["arms"]["A2"]["bench"]["tpr"] == 1.0
     assert "**GO**" in V.markdown(s)
+
+
+def test_topic_balance_removes_a_topic_difference_only() -> None:
+    rng = random.Random(0)
+    rows = [("blockchain " * (rng.random() < (0.7 if i % 2 else 0.2)) + f"we met {i} times.", i % 2) for i in range(2000)]
+    kept = V.topic_balanced(rows)
+    share = [np.mean(["blockchain" in t for t, v in kept if v == k]) for k in (0, 1)]
+    assert abs(share[0] - share[1]) < 0.05
+    n = [sum(v == k for _, v in kept) for k in (0, 1)]
+    assert abs(n[0] - n[1]) <= 10 and sum(n) > 800

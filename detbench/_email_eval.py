@@ -69,27 +69,56 @@ def format_features(t: str) -> list[float]:
             float(t[:1].islower()), float(t[-1:] in ".!?")]
 
 
-def shortcut_auroc(train: list[tuple[str, int]], test: list[tuple[str, int]],
-                   features: Callable[[str], list[float]]) -> float:
-    """Held-out AUROC of a regularised logistic regression on `features`."""
+def _logistic():  # type: ignore[no-untyped-def]
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
+    return make_pipeline(StandardScaler(), LogisticRegression(alpha=10.0, max_iter=2000, class_weight="balanced"))
+
+
+def topic_balanced(rows: list[tuple[str, int]], bins: int = 10) -> list[tuple[str, int]]:
+    """Amendment 3: drop texts until, in each tenth of a topic-only score (5-fold, on these rows), human and AI
+    have the proportions they have overall, so that topic does not tell them apart."""
+    from sklearn.model_selection import cross_val_predict
+
+    x, y = np.array([topic_features(t) for t, _ in rows]), np.array([v for _, v in rows])
+    rng = np.random.default_rng(_email.SEED)
+    order = rng.permutation(len(rows))
+    p = np.empty(len(rows))
+    p[order] = cross_val_predict(_logistic(), x[order], y[order], cv=5, method="decision_function")
+    cell = np.searchsorted(np.quantile(p, np.linspace(0, 1, bins + 1)[1:-1]), p)
+    n = np.bincount(y, minlength=2)
+    keep: list[int] = []
+    for b in range(bins):
+        i = [np.flatnonzero((cell == b) & (y == v)) for v in (0, 1)]
+        share = min(len(i[v]) / n[v] for v in (0, 1))
+        for v in (0, 1):
+            keep += rng.permutation(i[v])[: round(share * n[v])].tolist()
+    return [rows[i] for i in sorted(keep)]
+
+
+def training_rows(hum: list[dict], ai: list[dict]) -> list[tuple[str, int]]:
+    return topic_balanced([(r["text"], 0) for r in hum if r["split"] == "train"]
+                          + [(r["text"], 1) for r in ai if r["arm"] == "train"])
+
+
+def shortcut_auroc(train: list[tuple[str, int]], test: list[tuple[str, int]],
+                   features: Callable[[str], list[float]]) -> float:
+    """Held-out AUROC of a regularised logistic regression on `features`."""
     x, y = np.array([features(t) for t, _ in train]), np.array([v for _, v in train])
     xt, yt = np.array([features(t) for t, _ in test]), np.array([v for _, v in test])
-    m = make_pipeline(StandardScaler(), LogisticRegression(alpha=10.0, max_iter=2000, class_weight="balanced")).fit(x, y)
-    p = m.decision_function(xt)
+    p = _logistic().fit(x, y).decision_function(xt)
     return auroc(p[yt == 0], p[yt == 1])
 
 
 def shortcuts(d: Path) -> dict:
     hum, ai = read(d / "human.jsonl"), ai_emails(d)
-    train = [(r["text"], 0) for r in hum if r["split"] == "train"] + [(r["text"], 1) for r in ai if r["arm"] == "train"]
+    train = training_rows(hum, ai)
     test = [(r["text"], 0) for r in hum if r["split"] == "test"] + [(r["text"], 1) for r in ai if r["arm"] == "test"]
     a: dict[str, float] = {"format": shortcut_auroc(train, test, format_features), "topic": shortcut_auroc(train, test, topic_features)}
     ok = a["format"] <= CHECK_MAX and a["topic"] <= CHECK_MAX
-    return {**a, "max": CHECK_MAX, "ok": ok}
+    return {**a, "max": CHECK_MAX, "ok": ok, "train": [sum(v == k for _, v in train) for k in (0, 1)]}
 
 
 # --- scoring jobs ----------------------------------------------------------------------------------------------------
@@ -122,8 +151,12 @@ def prepare(data: Path, n_bench_ai: int = 500) -> dict:
     for r in idx:
         r["sha"], r["words"] = sha(r["text"]), len(r["text"].split())
     idx = [r for r in idx if r["words"] >= _email.MIN_WORDS]
-    _email.write_private(d / "train.jsonl", [{"text": r["text"], "label": r["label"]} for r in idx
-                                             if r["set"] in ("human-train", "ai-train")])
+    train = training_rows(hum, ai)
+    used = {t for t, _ in train}
+    for r in idx:
+        if r["set"] in ("human-train", "ai-train") and r["text"] not in used:
+            r["set"] += "-dropped"
+    _email.write_private(d / "train.jsonl", [{"text": t, "label": v} for t, v in train])
     _email.write_private(d / "texts.jsonl", [{"sha": s, "text": t} for s, t in
                                              sorted({r["sha"]: r["text"] for r in idx}.items())])
     _email.write_private(d / "index.jsonl", [{k: v for k, v in r.items() if k != "text"} for r in idx])
