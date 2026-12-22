@@ -1,4 +1,4 @@
-"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost | raid."""
+"""Command line: detbench fetch | corpus | briefs | generate | units | judge | score --check | report | evade | imitate | bestofn | learned | finetune | attacks | querycost | raid | email."""
 
 from __future__ import annotations
 
@@ -622,6 +622,68 @@ def cmd_raid_judge_check(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _show(d: dict, as_json: bool) -> None:
+    print(json.dumps(d) if as_json else "\n".join(f"{k}: {v}" for k, v in d.items()))
+
+
+def cmd_email_extract(args: argparse.Namespace) -> int:
+    from . import _email
+
+    p = data_dir() / "emails" / "human.jsonl"
+    if args.check:
+        errs = _email.check(read_jsonl(p))
+        print("\n".join(errs), end="\n" if errs else "", file=sys.stderr)
+        return int(bool(errs))
+    _show(_email.extract(p), args.json)
+    return 0
+
+
+def cmd_email_generate(args: argparse.Namespace) -> int:
+    from . import _email_ai
+
+    r = _email_ai.generate(data_dir() / "emails" / "ai.jsonl", args.pilot)
+    _show(r, args.json)
+    return int(r["missing"] > 0)
+
+
+def cmd_email_shortcuts(args: argparse.Namespace) -> int:
+    from . import _email_eval
+
+    r = _email_eval.shortcuts(data_dir() / "emails")
+    _show(r, args.json)
+    return int(not r["ok"])
+
+
+def cmd_email_prepare(args: argparse.Namespace) -> int:
+    from . import _email_eval
+
+    _show(_email_eval.prepare(data_dir()), args.json)
+    return 0
+
+
+def cmd_email_report(args: argparse.Namespace) -> int:
+    from . import _email_eval
+
+    s = _email_eval.build(data_dir(), args.n_boot)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "email-finetune.json").write_text(json.dumps(s, indent=1) + "\n")
+    (out / "email-finetune.md").write_text(_email_eval.markdown(s))
+    if args.json:
+        print(json.dumps(s))
+    else:
+        print(_email_eval.markdown(s))
+    return 0
+
+
+def cmd_email_leak(args: argparse.Namespace) -> int:
+    from . import _email_eval
+
+    found = _email_eval.leaks(data_dir() / "emails", Path.cwd(), args.revs)
+    print("\n".join(found), end="\n" if found else "", file=sys.stderr)
+    return int(bool(found))
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="detbench", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -808,6 +870,30 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_raid_judge_check)
+    em = sub.add_parser("email", help="fine-tune desklib on emails (prereg/2026-12-22-email-finetune.md); private "
+                        "mails stay under data/emails/").add_subparsers(dest="email_cmd", required=True)
+    x = em.add_parser("extract", help="human mails from notmuch -> data/emails/human.jsonl; prints counts only")
+    x.add_argument("--check", action="store_true", help="validate it; silent and exit 0 when valid")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_extract)
+    x = em.add_parser("generate", help="emails from invented briefs -> data/emails/ai.jsonl (resumable)")
+    x.add_argument("--pilot", type=int, help="only the first N jobs per generator and arm")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_generate)
+    x = em.add_parser("shortcuts", help="format-only and topic-only classifiers; exit 1 above the allowed AUROC")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_shortcuts)
+    x = em.add_parser("prepare", help="data/emails/{train,texts,index}.jsonl for gpu_defend.py and gpu_score.py")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_prepare)
+    x = em.add_parser("report", help="results/email-finetune.md + .json, aggregates only (after gpu_score.py)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_report)
+    x = em.add_parser("leak-check", help="does a git range repeat a private mail? silent and exit 0 when it does not")
+    x.add_argument("revs", help="e.g. main..HEAD")
+    x.set_defaults(fn=cmd_email_leak)
     args = p.parse_args(argv)
     return int(args.fn(args))
 

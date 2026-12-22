@@ -14,6 +14,8 @@ Detector groups (one model load each):
   superannotate SuperAnnotate/ai-detector (official package, with its preprocessing).
   radar        TrustSafeAI/RADAR-Vicuna-7B, a RoBERTa-large classifier (P(AI) = softmax(logits)[0]).
   openai       openai-community/roberta-large-openai-detector (P(fake) = softmax(logits)[0]).
+  desklib-defended  desklib fine-tuned on best-of-N texts (gpu_defend.py), from DEFENDED_MODEL
+               (default ~/detbench/defender/model); not in the default --groups.
 
 Official code is expected under EXT (default ~/detbench/ext): Binoculars at
 c8ae2f90d50ee696418bc71d8d9e5020e5f9d7b8, fast-detect-gpt at 971b05202bac2bb504d60c0ac0812fea7a8f7c82,
@@ -37,6 +39,7 @@ DETECTORS = {
     "superannotate": ("superannotate",),
     "radar": ("radar",),
     "openai": ("roberta_openai",),
+    "desklib-defended": ("desklib-defended",),
 }
 
 
@@ -83,8 +86,14 @@ def falcon_scorer() -> Callable[[str], dict[str, float]]:
     return score
 
 
-def desklib_scorer() -> Callable[[str], dict[str, float]]:
-    import torch
+DESKLIB = "desklib/ai-text-detector-v1.01"
+DEFENDED = Path(os.environ.get("DEFENDED_MODEL", Path.home() / "detbench" / "defender" / "model"))
+MAX_LEN = 768
+
+
+def desklib_model(name: str | Path = DESKLIB):  # type: ignore[no-untyped-def]
+    """(tokenizer, model) of desklib's model-card class: DeBERTa-v3 encoder, mean pooling, one linear head; the
+    model returns one logit per text (sigmoid = P(AI)). `name`: the released model or a fine-tuned directory."""
     from torch import nn
     from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedModel
 
@@ -102,16 +111,30 @@ def desklib_scorer() -> Callable[[str], dict[str, float]]:
             m = attention_mask.unsqueeze(-1).expand(h.size()).float()
             return self.classifier((h * m).sum(1) / m.sum(1).clamp(min=1e-9))
 
-    name = "desklib/ai-text-detector-v1.01"
-    tok = AutoTokenizer.from_pretrained(name)
-    model = DesklibAIDetectionModel.from_pretrained(name).to("cuda:0").eval()
+    return AutoTokenizer.from_pretrained(str(name)), DesklibAIDetectionModel.from_pretrained(str(name))
+
+
+def _desklib_scorer(name: str | Path, key: str) -> Callable[[str], dict[str, float]]:
+    import torch
+
+    tok, model = desklib_model(name)
+    model = model.to("cuda:0").eval()
 
     @torch.inference_mode()
     def score(text: str) -> dict[str, float]:
-        e = tok(text, padding="max_length", truncation=True, max_length=768, return_tensors="pt").to("cuda:0")
-        return {"desklib": float(torch.sigmoid(model(e["input_ids"], e["attention_mask"])).item())}
+        e = tok(text, padding="max_length", truncation=True, max_length=MAX_LEN, return_tensors="pt").to("cuda:0")
+        return {key: float(torch.sigmoid(model(e["input_ids"], e["attention_mask"])).item())}
 
     return score
+
+
+def desklib_scorer() -> Callable[[str], dict[str, float]]:
+    return _desklib_scorer(DESKLIB, "desklib")
+
+
+def defended_scorer() -> Callable[[str], dict[str, float]]:
+    """desklib fine-tuned on best-of-N texts (gpu_defend.py train), from DEFENDED_MODEL."""
+    return _desklib_scorer(DEFENDED, "desklib-defended")
 
 
 def superannotate_scorer() -> Callable[[str], dict[str, float]]:
@@ -166,7 +189,7 @@ def openai_scorer() -> Callable[[str], dict[str, float]]:
 
 
 SCORERS = {"falcon": falcon_scorer, "desklib": desklib_scorer, "superannotate": superannotate_scorer,
-           "radar": radar_scorer, "openai": openai_scorer}
+           "radar": radar_scorer, "openai": openai_scorer, "desklib-defended": defended_scorer}
 
 
 def _read(p: Path) -> Iterator[dict]:
