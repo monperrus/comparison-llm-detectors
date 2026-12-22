@@ -22,7 +22,7 @@ N_TRAIN, N_TEST = 300, 100  # emails per generator
 
 # genre: (weight, train scenarios, test scenarios); {t} = topic
 SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
-    "application": (28, [
+    "application": (20, [
         "a master student asks whether there is an open PhD position on {t}",
         "a bachelor student asks for a summer research internship on {t}",
         "a PhD student close to the defense asks about a postdoc position on {t}",
@@ -37,7 +37,7 @@ SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
         "a student proposes an own idea for a master thesis on {t} done at a company",
         "a doctoral candidate asks to be considered for a research stay on {t}",
     ]),
-    "review": (12, [
+    "review": (11, [
         "a journal editor asks the recipient to review a manuscript on {t}, with the deadline and how to answer",
         "a program chair invites the recipient to join the program committee of a conference on {t}",
         "a program chair reminds reviewers that reviews are late and explains the discussion phase",
@@ -48,7 +48,7 @@ SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
         "a funding agency asks the recipient to evaluate a grant proposal on {t}",
         "a workshop chair asks for help to find one more reviewer for a paper on {t}",
     ]),
-    "event": (17, [
+    "event": (15, [
         "an organiser invites the recipient to give a talk at a seminar on {t}, with date, place and format",
         "an organiser announces a workshop on {t} with its program and registration page",
         "a conference sends practical information to registered participants: venue, registration desk, hotel, dinner",
@@ -62,7 +62,7 @@ SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
         "an organiser changes the time and room of a seminar on {t} and apologises",
         "a call for tool demonstrations on {t} with submission rules and dates",
     ]),
-    "teaching": (14, [
+    "teaching": (9, [
         "a student asks why a point was removed in the exam of the course on {t}",
         "a student group asks for an extension of the course project deadline because of a test environment problem",
         "a teaching assistant reports to the course responsible on how the lab on {t} went",
@@ -76,7 +76,7 @@ SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
         "a teacher at another university asks to reuse the course material on {t}",
         "a student wants to change group in the course on {t} and explains why",
     ]),
-    "meeting": (8, [
+    "meeting": (6, [
         "a colleague proposes dates for a project meeting on {t} and lists the points to discuss",
         "a project coordinator reminds partners of the monthly call and asks for the status of their tasks on {t}",
         "a visitor who comes next week asks about the practical details of the visit",
@@ -112,6 +112,30 @@ SCENARIOS: dict[str, tuple[int, list[str], list[str]]] = {
     ], [
         "the library asks to update the publication list in the university database",
         "the building service informs about work in the corridor and moved offices",
+    ]),
+    "notice": (22, [
+        "a conference office confirms that a submission was received and explains the account and password of its web "
+        "system",
+        "a publisher sends the proofs of an article and explains how to return the corrections",
+        "a journal announces its new web site and asks the recipient to update the user profile",
+        "a scientific society asks members to renew and to vote for the new board",
+        "a publisher announces a new book and offers the recipient a free copy",
+        "a company tells customers about a change in its service and prices",
+        "a small business offers its service to organise conferences and dinners",
+        "an old friend announces a move to a new city and proposes to meet",
+        "a neighbour association in Stockholm writes about the yearly spring cleaning",
+        "a market research company asks for the recipient's opinion on products for the office",
+        "an embassy office gives information on a cultural evening in Sweden",
+        "a proceedings editor asks for the final version of an accepted article and the signed copyright form",
+        "a colleague shares a piece of news from the community and asks what the recipient thinks",
+        "a web site administrator explains that an account will be closed if it is not confirmed",
+    ], [
+        "a conference office asks authors to correct the format of their submission in the web system",
+        "a publisher asks the recipient to update the short biography for an article",
+        "a professional association invites the recipient to nominate a colleague for its yearly prize",
+        "a company asks customers to answer a few questions on their last order",
+        "a former colleague writes about a new job in France and asks for news",
+        "a web hosting service announces an update and a short interruption",
     ]),
     "software": (3, [
         "a developer reports a problem when installing an open source tool for {t} and gives the steps",
@@ -176,7 +200,7 @@ def brief(split: str, i: int) -> dict:
         "id": f"{split}-{i:04d}", "split": split, "genre": g,
         "what": rng.choice(_scenarios(g, split)).format(t=rng.choice(TOPICS[split])),
         "country": rng.choice(COUNTRIES), "tone": rng.choice(TONES), "year": rng.choice(YEARS),
-        "words": _length(rng), "human": i % 2 == 1, "link": rng.random() < 0.55, "details": rng.random() < 0.6,
+        "words": _length(rng), "human": i % 2 == 1, "link": rng.random() < 0.55, "details": rng.random() < 0.3, "plain_sender": rng.random() < 0.7,
         "style": rng.randrange(len(HUMANLIKE)),
     }
     return b
@@ -184,13 +208,17 @@ def brief(split: str, i: int) -> dict:
 
 def prompt(b: dict) -> str:
     parts = [
-        f"Write an email to a professor of software engineering. Situation: {b['what']}. "
+        f"Write an email to a professor. Situation: {b['what']}. "
         f"The sender is in {b['country']}, the year is {b['year']}, the tone is {b['tone']}.",
         f"The body has about {b['words'] + 8} words.",
-        "Invent every detail (names, places, numbers); no placeholders in brackets.",
+        "Invent the names and any detail you need; no placeholders.",
     ]
     if b["details"]:
         parts.append("Include concrete details such as dates, times, numbers or names of things.")
+    else:
+        parts.append("Keep dates and numbers to what the situation needs, possibly none.")
+    if b["plain_sender"]:
+        parts.append("Do not present the sender's university, department, group or background beyond what is necessary.")
     if b["link"]:
         parts.append("Include one or two invented web links or email addresses.")
     if b["human"]:
@@ -294,7 +322,7 @@ def _job(brief_id: str, arm: str, b: dict, model: str, text: str) -> dict:
 
 # --- generation ------------------------------------------------------------------------------------------------------
 
-PER_MODEL = 6  # parallel requests per generator
+PARALLEL = {"azure/deepseek-flash": 16, "composer-2.5": 8}  # parallel requests per generator; the others: 6
 TRIES = 3
 
 
@@ -315,7 +343,7 @@ def generate(out: Path, per_brief_arm: int | None = None) -> dict:
         why = ""
         for _ in range(TRIES):
             try:
-                r = _generate.complete(j["model"], j["prompt"], timeout=180)
+                r = _generate.complete(j["model"], j["prompt"], _generate.RETRY_MAX_TOKENS, timeout=300)
             except _generate.LLMError as e:
                 why = f"{j['model']}: {str(e)[:160]}"
                 continue
@@ -331,7 +359,7 @@ def generate(out: Path, per_brief_arm: int | None = None) -> dict:
             errors[why] += 1
         return False
 
-    pools = [(ThreadPoolExecutor(PER_MODEL), js) for js in todo.values()]
+    pools = [(ThreadPoolExecutor(PARALLEL.get(m, 6)), js) for m, js in todo.items()]
     for res in [ex.map(one, js) for ex, js in pools]:
         new += sum(res)
     for ex, _ in pools:

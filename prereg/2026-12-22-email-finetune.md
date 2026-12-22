@@ -88,3 +88,14 @@ FPR, per generator, genre, length bucket and instruction (plain or human-like).
 
 Code: `detbench email extract | generate | shortcuts | prepare | report | leak-check`; outputs under `data/emails/`
 (private, never committed) and `results/email-finetune.md`.
+
+## Amendment 1 (2026-12-22, after a generation pilot of 155 emails, before the full generation and any training)
+The pilot emails were compared with the human training mails on the shortcut features only; no detector scored them.
+They had digits in 97% (human 74%), brackets in 17% (human 59%), and named software in 70% and a university in 52%
+(human 27% and 15%). Changes, all of the allowed kinds:
+- normalisation: brackets become commas; slashes and other symbols are removed, on both sides;
+- briefs: the recipient is "a professor" (was: of software engineering); a new genre of notices (publishers, societies,
+  companies, private mail) with 22% of the weight, taken from the other genres; concrete details in 30% of the briefs
+  (was 60%); in 70% the sender is not introduced at length;
+- answers may use 16,000 tokens (was 4,000): azure/deepseek-flash spent 4,000 on reasoning and returned nothing.
+The pilot emails are not used. All emails are generated with the new briefs.

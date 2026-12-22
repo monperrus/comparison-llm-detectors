@@ -74,7 +74,7 @@ _CHARS = str.maketrans({"“": '"', "”": '"', "„": '"', "«": '"', "»": '"'
 
 def normalize(text: str) -> str:
     """One line of running prose: no quoted history, greeting, sign-off or signature, bullets, markdown or line
-    wrapping; ASCII quotes; every dash used as punctuation becomes a comma; URLs and addresses become 'LINK'."""
+    wrapping; ASCII quotes; dashes used as punctuation and brackets become commas, other symbols go; URLs and addresses become 'LINK'."""
     text = text.replace("\r\n", "\n").translate(_CHARS)
     m = _CUT.search(text)
     if m:
@@ -93,8 +93,13 @@ def normalize(text: str) -> str:
     out = re.sub(r"\*{1,3}|_{2,}|={2,}|~{2,}|#{2,}", " ", out)
     out = re.sub(r"\s*[—–]\s*|\s+-{1,3}\s+|\s*-{2,}\s*", ", ", out)
     out = re.sub(r"[(\[<]\s*LINK\s*[)\]>]+", "LINK", out)
+    out = re.sub(r"\s*[()\[\]{}<>|]+\s*(?=[.,;:!?]|$)", "", out)  # brackets become commas, other symbols go
+    out = re.sub(r"\s*[()\[\]{}<>|]+\s*", ", ", out)
+    out = re.sub(r"\s*[/\\]\s*|\s*&\s*", " ", out)
+    out = re.sub(r"[#*_=~^@%$+]+", " ", out)
     out = re.sub(r"\s+", " ", out)
     out = re.sub(r"\s+([,.;:!?])", r"\1", out)
+    out = re.sub(r"([.;:!?])\s*,", r"\1", out)
     out = re.sub(r",(?:\s*,)+", ",", out)
     out = re.sub(r"([a-z)])([.,;:!?])(?=[A-Z])", r"\1\2 ", out)  # a missing space after punctuation
     out = unicodedata.normalize("NFKD", out).encode("ascii", "ignore").decode()  # accents, emoji, odd symbols
