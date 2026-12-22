@@ -158,7 +158,7 @@ def prepare(data: Path, n_bench_ai: int = 500) -> dict:
             r["set"] += "-dropped"
     _email.write_private(d / "train.jsonl", [{"text": t, "label": v} for t, v in train])
     _email.write_private(d / "texts.jsonl", [{"sha": s, "text": t} for s, t in
-                                             sorted({r["sha"]: r["text"] for r in idx}.items())])
+                                             sorted({r["sha"]: r["text"] for r in idx if not r["set"].endswith("-dropped")}.items())])
     _email.write_private(d / "index.jsonl", [{k: v for k, v in r.items() if k != "text"} for r in idx])
     return dict(Counter(r["set"] for r in idx))
 
