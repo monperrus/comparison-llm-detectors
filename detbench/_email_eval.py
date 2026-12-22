@@ -30,6 +30,12 @@ def read(p: Path) -> list[dict]:
     return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
 
 
+def ai_emails(d: Path) -> list[dict]:
+    """The generated emails, normalised by the current rules, without those that became too short."""
+    rows = [{**r, "text": _email.normalize(r["raw"])} for r in read(d / "ai.jsonl")]
+    return [{**r, "words": _email.words(r["text"])} for r in rows if _email.words(r["text"]) >= _email.MIN_WORDS]
+
+
 # --- shortcut checks -------------------------------------------------------------------------------------------------
 
 # word starts, chosen by hand before looking at any difference between the two sides
@@ -78,7 +84,7 @@ def shortcut_auroc(train: list[tuple[str, int]], test: list[tuple[str, int]],
 
 
 def shortcuts(d: Path) -> dict:
-    hum, ai = read(d / "human.jsonl"), read(d / "ai.jsonl")
+    hum, ai = read(d / "human.jsonl"), ai_emails(d)
     train = [(r["text"], 0) for r in hum if r["split"] == "train"] + [(r["text"], 1) for r in ai if r["arm"] == "train"]
     test = [(r["text"], 0) for r in hum if r["split"] == "test"] + [(r["text"], 1) for r in ai if r["arm"] == "test"]
     a: dict[str, float] = {"format": shortcut_auroc(train, test, format_features), "topic": shortcut_auroc(train, test, topic_features)}
@@ -91,11 +97,16 @@ def shortcuts(d: Path) -> dict:
 def prepare(data: Path, n_bench_ai: int = 500) -> dict:
     """data/emails/{train,texts,index}.jsonl: the trainer's rows, the texts to score, and what each text is."""
     d = data / "emails"
-    hum, ai = read(d / "human.jsonl"), read(d / "ai.jsonl")
+    hum, ai = read(d / "human.jsonl"), ai_emails(d)
     idx = [{"set": f"human-{r['split']}", "label": 0, "cluster": r["key"], "words": r["words"], "text": r["text"]}
            for r in hum]
     idx += [{"set": f"ai-{r['arm']}", "label": 1, "cluster": r["brief"], "words": r["words"], "text": r["text"],
              "model": r["model"], "genre": r["genre"], "human": r["human"]} for r in ai]
+    # the same texts as received (quoted history cut), to see what normalising costs the released desklib
+    idx += [{"set": f"raw-human-{r['split']}", "label": 0, "cluster": r["key"], "text": _email.unquoted(r["raw"])}
+            for r in hum if r["split"] != "train"]
+    idx += [{"set": "raw-ai-test", "label": 1, "cluster": r["brief"], "model": r["model"], "text": r["raw"].strip()}
+            for r in ai if r["arm"] == "test"]
     pilot = [r for r in read(d / "pilot" / "ai.jsonl")]
     idx += [{"set": "pilot-ai", "label": 1, "cluster": r["k"], "model": r["k"].split(":")[1],
              "text": _email.normalize(r["text"])} for r in pilot]
@@ -145,6 +156,10 @@ def _a0_flag(rows: list[dict], s: np.ndarray) -> np.ndarray:
 
 def _has(key: str, value: object, r: dict, unseen: bool = False) -> bool:
     return r[key] == value and (not unseen or r["model"] in _email_ai.TEST_ONLY)
+
+
+def _unseen(r: dict) -> bool:
+    return r["model"] in _email_ai.TEST_ONLY
 
 
 def _within(lo: int, hi: int, r: dict, unseen: bool = False) -> bool:
@@ -226,7 +241,12 @@ def build(data: Path, n_boot: int = 10_000) -> dict:
     parts = [(w @ np.bincount(c[m], f[m], k)) / (w @ np.bincount(c[m], minlength=k)) for m in (~un, un)]
     gap: dict = {"gap": float(f[~un].mean() - f[un].mean()),
            "ci": [float(x) for x in np.percentile(parts[0] - parts[1], [2.5, 97.5])]}
-    return {"arms": arms, "spread": spread, "gap_seen_unseen": gap, "counts": dict(Counter(r["set"] for r in idx)),
+    rh, ra = pick("raw-human-test", "desklib"), pick("raw-ai-test", "desklib", _unseen)
+    raw: dict = {"n": len(ra[0])}
+    if raw["n"]:
+        t = threshold(pick("raw-human-val", "desklib")[1])
+        raw |= {"fpr_2022": float((rh[1] > t).mean()), "test_only": float((ra[1] > t).mean()), "auroc": auroc(rh[1], ra[1])}
+    return {"arms": arms, "raw_a1": raw, "spread": spread, "gap_seen_unseen": gap, "counts": dict(Counter(r["set"] for r in idx)),
             "shortcuts": shortcuts(d), "verdict": verdict(arms),
             "predictions": {"E1": arms["A1"]["test_only"]["flagged"] < 0.30,
                             "E2": arms["A2"]["test_only"]["flagged"] >= 0.80, "E3": gap["gap"] >= 0.10}}
@@ -334,4 +354,8 @@ def markdown(s: dict) -> str:
             "- Two more training seeds, test-only generators / false alarms on 2022 mail: " + "; ".join(
                 f"{100 * v['test_only']['flagged']:.1f} / {100 * v['fpr_2022']['flagged']:.1f}"
                 for v in s["spread"].values()) + "."]
+    if s["raw_a1"]["n"]:
+        r = s["raw_a1"]
+        out += [f"- A1 on the emails as received, not normalised: {100 * r['test_only']:.1f}% of the test-only "
+                f"generators' emails, {100 * r['fpr_2022']:.1f}% false alarms on 2022 mail, AUROC {r['auroc']:.3f}."]
     return "\n".join(out) + "\n"

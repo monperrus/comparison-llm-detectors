@@ -99,3 +99,10 @@ They had digits in 97% (human 74%), brackets in 17% (human 59%), and named softw
   (was 60%); in 70% the sender is not introduced at length;
 - answers may use 16,000 tokens (was 4,000): azure/deepseek-flash spent 4,000 on reasoning and returned nothing.
 The pilot emails are not used. All emails are generated with the new briefs.
+
+## Amendment 2 (2026-12-22, after 417 of the 2,460 emails, before any training or detector score)
+On these emails the topic check gave AUROC 0.62 and the format check 0.77. The normalisation now also turns colons and
+semicolons into commas, drops double quotes and ellipses, writes acronyms with one capital, capitalises the first
+letter and ends every text with a full stop (or its own ! or ?): the format check falls to about 0.62. The briefs and
+prompts do not change, so these emails are kept, normalised again from the raw answers.
+Also reported, not predicted: A1 on the emails as received, to show whether normalising handicaps the released desklib.

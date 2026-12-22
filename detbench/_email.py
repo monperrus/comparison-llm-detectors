@@ -72,14 +72,19 @@ _CHARS = str.maketrans({"“": '"', "”": '"', "„": '"', "«": '"', "»": '"'
                         "\ufeff": "", "\u00ad": "", "‑": "-", "‐": "-"})
 
 
+def unquoted(text: str) -> str:
+    """The sender's own text as typed, without quoted history."""
+    text = text.replace("\r\n", "\n")
+    m = _CUT.search(text)
+    return "\n".join(ln for ln in (text[: m.start()] if m else text).splitlines()
+                     if not ln.lstrip().startswith(">")).strip()
+
+
 def normalize(text: str) -> str:
     """One line of running prose: no quoted history, greeting, sign-off or signature, bullets, markdown or line
-    wrapping; ASCII quotes; dashes used as punctuation and brackets become commas, other symbols go; URLs and addresses become 'LINK'."""
-    text = text.replace("\r\n", "\n").translate(_CHARS)
-    m = _CUT.search(text)
-    if m:
-        text = text[: m.start()]
-    lines = [ln.strip() for ln in text.splitlines() if not ln.lstrip().startswith(">") and not _HEADING.match(ln)]
+    wrapping; ASCII quotes; dashes used as punctuation and brackets become commas, other symbols go (and `_plain`); URLs and addresses become 'LINK'."""
+    text = unquoted(text.translate(_CHARS))
+    lines = [ln.strip() for ln in text.splitlines() if not _HEADING.match(ln)]
     lines = [ln for ln in lines if ln]
     if lines and (g := _GREETING.match(lines[0])):
         lines[0] = lines[0][g.end():].strip()
@@ -104,7 +109,18 @@ def normalize(text: str) -> str:
     out = re.sub(r"([a-z)])([.,;:!?])(?=[A-Z])", r"\1\2 ", out)  # a missing space after punctuation
     out = unicodedata.normalize("NFKD", out).encode("ascii", "ignore").decode()  # accents, emoji, odd symbols
     out = _untail(re.sub(r"\s+", " ", out).strip(" ,"))
-    return out
+    return _plain(out)
+
+
+def _plain(t: str) -> str:
+    """The last marks of typing habits: colons, semicolons, quotes, ellipses, acronym capitals, first and last
+    characters."""
+    t = re.sub(r"(\d):(\d)", r"\1.\2", re.sub(r"\.{2,}", ".", t)).replace('"', "")
+    t = re.sub(r"\s*[;:]", ",", t)
+    t = re.sub(r"\b[A-Z]{2,}\b", lambda m: m[0] if m[0] == "LINK" else m[0].capitalize(), t)
+    t = re.sub(r",(?:\s*,)+", ",", re.sub(r"\s+", " ", t)).strip(" ,")
+    t = t.rstrip(" .!?,") + (t[-1:] if t[-1:] in "!?" else ".") if t else ""
+    return t[:1].upper() + t[1:]
 
 
 def _untail(text: str) -> str:

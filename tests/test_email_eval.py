@@ -111,7 +111,7 @@ def test_report_end_to_end(tmp_path: Path) -> None:
         if j["arm"] == "train" and int(j["brief"][-4:]) >= 60:
             continue
         add(f"ai-{j['arm']}", 1, j["brief"], model=j["model"], genre=j["genre"], human=j["human"])
-        ai.append({"arm": j["arm"], "text": "We met 3 times about it."})
+        ai.append({"arm": j["arm"], "raw": "We met 3 times about it. " * 10})
     add("pilot-ai", 1, "p", model="x")
     add("recent-applications", -1, "r")
     for i in range(100):

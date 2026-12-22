@@ -36,7 +36,7 @@ def test_surface_is_the_same_for_word_processor_and_plain_text() -> None:
     a = "Hi Jane,\n\nIt’s a “small” café — really…\n\n- see https://x.org/a?b=c.\n- or mail me (joe@x.org)."
     b = "Hi Jane,\nIt's a \"small\" cafe -- really...\nsee http://y.com/.\nor mail\nme (joe@y.com)."
     assert E.normalize(a) == E.normalize(b)
-    assert E.normalize(a) == "It's a \"small\" cafe, really... see LINK. or mail me LINK."
+    assert E.normalize(a) == "It's a small cafe, really. see LINK. or mail me LINK."
 
 
 def test_normalize_is_idempotent() -> None:
@@ -61,3 +61,9 @@ def test_template_shared_by_two_senders_is_kept_once() -> None:
     rows = [{"key": k, "split": s, "text": BODY + x} for k, s, x in
             (("a", "train", " Bye."), ("b", "test", " Hi."), ("c", "val", ""))]
     assert [r["key"] for r in E.drop_duplicates(rows)] == ["b"]
+
+
+def test_typing_habits_are_removed() -> None:
+    assert E.normalize("agenda: tests; the KTH demo at 10:30, then \"questions\"...") == \
+        "Agenda, tests, the Kth demo at 10.30, then questions."
+    assert E.normalize("Shall we meet?") == "Shall we meet?"
