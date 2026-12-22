@@ -7,7 +7,7 @@ Standalone, next to gpu_score.py (whose desklib_model loads the released and the
 
 train.jsonl rows: {"text", "label"} (1 = AI, 0 = human). Each epoch draws EPOCH_TEXTS texts with replacement,
 half human, half AI (uniform within a class); all weights trained, BCE on desklib's single logit, AdamW
-lr 1e-5 with linear decay after 10% warm-up, bf16 autocast, seed 20261202 unless --seed. `--epochs 0` saves the released
+lr 1e-5 with linear decay after 10% warm-up, bf16 autocast (--amp fp16: with loss scaling), seed 20261202 unless --seed. `--epochs 0` saves the released
 weights unchanged (the instrument check that saving and loading reproduce desklib's scores).
 """
 
@@ -42,6 +42,9 @@ def main() -> None:
     a.add_argument("--epochs", type=int, default=2)
     a.add_argument("--epoch-texts", type=int, default=EPOCH_TEXTS)
     a.add_argument("--seed", type=int, default=SEED)
+    a.add_argument("--amp", choices=("bf16", "fp16"), default="bf16", help="fp16 (loss scaling): GPUs without bf16")
+    a.add_argument("--micro", type=int, default=BATCH, help="texts per forward pass; gradients add up to BATCH")
+    a.add_argument("--checkpointing", action="store_true", help="recompute activations: less memory, same gradients")
     args = a.parse_args()
 
     import torch
@@ -57,29 +60,44 @@ def main() -> None:
     total = sum(len(e) for e in epochs)
     opt = torch.optim.AdamW(model.parameters(), lr=LR)
     sched = get_linear_schedule_with_warmup(opt, int(WARMUP * total), max(total, 1))
-    loss_fn = torch.nn.BCEWithLogitsLoss()
+    loss_fn = torch.nn.BCEWithLogitsLoss(reduction="sum")
+    amp = {"bf16": torch.bfloat16, "fp16": torch.float16}[args.amp]
+    scaler = torch.amp.GradScaler("cuda", enabled=args.amp == "fp16")
+    skipped = 0
+    if args.checkpointing:
+        model.model.gradient_checkpointing_enable()
     model.train()
+    model.float()
     step = 0
     for ep, batches in enumerate(epochs):
         for b in batches:
-            e = tok([r["text"] for r in b], padding=True, truncation=True, max_length=MAX_LEN,
-                    return_tensors="pt").to("cuda:0")
-            y = torch.tensor([float(r["label"]) for r in b], device="cuda:0")
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                logit = model(e["input_ids"], e["attention_mask"]).squeeze(-1)
-            loss = loss_fn(logit.float(), y)
-            loss.backward()
+            mean = 0.0
+            for i in range(0, len(b), args.micro):
+                part = b[i:i + args.micro]
+                e = tok([r["text"] for r in part], padding=True, truncation=True, max_length=MAX_LEN,
+                        return_tensors="pt").to("cuda:0")
+                y = torch.tensor([float(r["label"]) for r in part], device="cuda:0")
+                with torch.autocast("cuda", dtype=amp):
+                    logit = model(e["input_ids"], e["attention_mask"]).squeeze(-1)
+                loss = loss_fn(logit.float(), y) / len(b)
+                scaler.scale(loss).backward()
+                mean += loss.item()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            before = scaler.get_scale()
+            scaler.step(opt)
+            scaler.update()
+            skipped += scaler.get_scale() < before  # fp16 overflow: the step was not taken
             sched.step()
             opt.zero_grad()
             step += 1
             if step % 50 == 0:
-                print(f"epoch {ep} step {step}/{total} loss {loss.item():.4f}", flush=True)
+                mem = torch.cuda.max_memory_allocated() / 2**30
+                print(f"epoch {ep} step {step}/{total} loss {mean:.4f} skipped {skipped} peak {mem:.1f} GB", flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(args.out)
     tok.save_pretrained(args.out)
-    print(f"saved {args.out} after {step} steps", flush=True)
+    print(f"saved {args.out} after {step} steps, {skipped} skipped", flush=True)
 
 
 if __name__ == "__main__":

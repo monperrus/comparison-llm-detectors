@@ -116,3 +116,10 @@ Also reported, not predicted: A1 on the emails as received, to show whether norm
   human and AI have their overall proportions. This leaves 878 human and 788 AI training texts. The test set does not
   change. The checks, trained on these rows, give 0.554 (format) and 0.627 (topic): both pass.
 - A2 trains on these rows, with the settings above (2 epochs of 8,000 draws, so each text is drawn about 10 times).
+
+## Amendment 4 (2026-12-22, before any training, no detector score read)
+The operator moved the training and scoring from gpu1 to another host of his, with an RTX 2080 Ti (11 GB, no native
+bf16). `gpu_defend.py` runs there with fp16 autocast and loss scaling, activation checkpointing, and micro-batches whose
+gradients add up to the same batch of 16; everything else is unchanged. A step whose gradients overflow in fp16 is
+skipped; the number is reported. A training with more than 2% of its steps skipped is a failed training. The
+0-epoch instrument check (difference under 1e-3 with the benchmark scores) is run again on that host before training.
