@@ -1,6 +1,2 @@
 [roles."comparison-llm-detectors"]
-scope = """
-The benchmark of open-source detectors of AI-written text and the attacks and defenses on them: this repo's plans,
-pre-registrations, runs, results and README.
-Not: commercial detectors, nor the administration of the GPU hosts the runs use.
-Finished when no plan of this repo is open."""
+scope = "Benchmark open-source detectors of AI-written text; develop and evaluate attacks and defenses on them; pre-register and run the experiments; report the results"
