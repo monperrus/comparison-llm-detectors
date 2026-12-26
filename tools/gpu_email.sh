@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fine-tune and score desklib on emails, on the training host (prereg/2026-12-22-email-finetune.md). The mails are private: every
-# file stays in this script's directory (mode 700), to be deleted at the end of the experiment. Put next to it
+# file stays in this script's directory (mode 700). Put next to it
 # gpu_defend.py, gpu_score.py, train.jsonl, texts.jsonl (and check.jsonl for the check). Run detached:
 #   gpu_email.sh check          0 epochs, then the released and the saved model on check.jsonl
 #   gpu_email.sh bench          60 steps on check.jsonl: speed and memory
