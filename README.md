@@ -70,6 +70,13 @@ detbench finetune check             # C1: the LoRA adapter is applied (after gpu
 detbench finetune ingest            # gpu1 generations -> <arm>/rewrites.jsonl
 detbench finetune finals            # character check + task + meaning judges
 detbench finetune report            # after gpu_score.py -> data/finetune-qwen38/scores-final.jsonl
+# desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
+detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
+detbench email generate             # emails from invented briefs, 8 generators (resumable)
+detbench email shortcuts            # can format or topic alone tell the two sides apart? (at most 0.65 AUROC)
+detbench email prepare              # rows for tools/gpu_email.sh (trains and scores on a GPU of 11 GB or more)
+detbench email report               # after gpu_email.sh -> results/email-finetune.md, aggregates only
+detbench email leak-check main..HEAD   # does a git range repeat a private mail? silent when it does not
 detbench attacks                    # one table of every evasion attempt -> results/attacks.md (from results/*.json)
 detbench querycost                  # detector queries per text needed to evade -> results/query-cost.md
 ```
@@ -277,3 +284,23 @@ finals has a 95% CI upper bound of at most 10%.
 - Azure's content filter blocked some deepseek rewrites of RAID sentences; such a call yields no candidates and
   the sentence stays (amendment 2, counted in the X1 report).
 
+## desklib fine-tuned on emails (2026-12-26)
+
+[`results/email-finetune.md`](results/email-finetune.md), pre-registered in
+[`prereg/2026-12-22-email-finetune.md`](prereg/2026-12-22-email-finetune.md) with four amendments. desklib was
+fine-tuned on 878 human mails sent up to 2020 to one academic mailbox and 788 emails that five models wrote from
+invented briefs. It was tested on 343 human mails of 2022 and on emails from other briefs, 300 of them by three models
+it was not trained on (gpt-6.1-sol, claude-opus-5-5, kimi-k3). The 1% threshold was set on 250 human mails of 2021.
+The mails and the trained models are private; only aggregates are published.
+
+- The fine-tuned desklib catches 99.7% [99.0, 100.0] of the emails of the three unseen models, with 0.6% [0.0, 1.5]
+  false alarms on the 2022 mails. The released desklib catches 22.3% [16.3, 28.7], with 1.5% false alarms (E1 and E2
+  supported; verdict of the decision rule: GO). Two more training seeds give 99.7% and 1.2% false alarms.
+- It catches unseen models as well as those it was trained on (difference -0.1 points [-0.9, 0.8], E3 refuted), and
+  all 160 rough human-style drafts improved by a model.
+- On the benchmark's 300-word texts it improves too: 93.0% TPR at 1% FPR, against 80.8%.
+- Asking the model to sound human hides emails from the released desklib (10.0% caught, 34.7% otherwise), not from the
+  fine-tuned one (99.3%).
+- Limits: one mailbox, English first messages, briefs written by a language model, and no human mail later than 2022.
+  On 69 recent applications of unknown authorship it flags 43, the released desklib 5. This may be AI use, or a change
+  in how people write since 2022: the experiment cannot tell, and a flag does not prove that a person used AI.
