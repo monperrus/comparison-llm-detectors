@@ -21,6 +21,10 @@ def test_kinds(tmp_path):
     assert b.read_mail(mail(tmp_path, In_Reply_To="<0@example.org>"))["kind"] == "reply"
     assert b.read_mail(mail(tmp_path, List_Id="<l.example.org>", Subject="Re: Draft"))["kind"] == "machine"
     assert b.read_mail(mail(tmp_path, sender="no-reply@example.org"))["kind"] == "machine"
+    assert b.read_mail(mail(tmp_path, sender="alerts@example.org"))["kind"] == "machine"  # the training data's pattern
+    assert b.read_mail(mail(tmp_path, Feedback_ID="1:x"))["kind"] == "machine"
+    assert b.read_mail(mail(tmp_path, X_Campaign_ID="1"))["kind"] == "machine"
+    assert b.read_mail(mail(tmp_path, Auto_Submitted="no (by hand)"))["kind"] == "first"
 
 
 def test_status(tmp_path):

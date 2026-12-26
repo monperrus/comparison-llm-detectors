@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+from automated_mail import signals
 
 from . import _email
 from ._email_eval import threshold
@@ -34,10 +35,9 @@ _NOT_RECEIVED = re.compile(r"/folders/(?:Sent Items|Drafts|Outbox|Templates)/")
 
 
 def kind_of(m: email.message.Message, addr: str) -> str:
-    """The rules of the training data (`_email._head`), which kept the kind `first` only."""
-    if (_email._ROBOT.search(addr) or any(m.get(h) for h in _email._BULK_HEADERS)
-            or str(m.get("Precedence", "")).lower() in ("bulk", "list", "junk")
-            or str(m.get("Auto-Submitted", "no")).lower() != "no"):
+    """`machine`: any sign in the headers that `automated_mail` knows, or a sender that the training data left out
+    (`_email._ROBOT`, a wider pattern), so that `first` stays the kind of mail that the model was trained on."""
+    if signals(m) or _email._ROBOT.search(addr):
         return "machine"
     if m.get("In-Reply-To") or m.get("References") or _email._REPLY.match(str(m.get("Subject", ""))):
         return "reply"
