@@ -4,6 +4,10 @@ Private like `_email.py`: reads and writes under `data/emails/inbox/`, prints ag
 in English and has 50+ words once normalised; it is of one kind: `first` (a person's first message, what the model was
 trained and tested on), `reply` (a person's reply or forward) or `machine` (bulk or automatic). The mails of 2022, before
 ChatGPT, are scored in the same way: the share flagged there is the false-alarm rate of each kind.
+
+Quoted history is removed by `_email.unquoted`, the tool that the comparison in `quoted-reply-benchmark` chose. It leaves
+quoted text in some replies, so each reply has `quoted`, the share of its text found in earlier messages of its thread,
+and the report also gives the replies without such text apart (`reply_clean`, `reply_quoted`).
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import email.utils
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -30,6 +35,8 @@ BASELINE = ("2022-01-01", "2022-11-29")
 KINDS = ("first", "reply", "machine")
 MAX_RAW = 60_000  # characters of a body that are normalised; the model reads 768 tokens
 WORKERS = 4
+QUOTED = 0.05  # share of a reply's 8-word sequences found in earlier messages, from which quoted text was left in it
+GPU_DIR = "detbench-emails"  # on the GPU host, in the home directory: gpu_email_score.py, .venv and model-SEED
 _MAILBOX = re.compile(r"/(?:evolution-flatpak/folders|Archives)/")
 _NOT_RECEIVED = re.compile(r"/folders/(?:Sent Items|Drafts|Outbox|Templates)/")
 
@@ -70,14 +77,42 @@ def read_mail(path: str) -> dict:
 
 def files(since: str, until: str) -> list[str]:
     """The files of the received mails of a period, one per Message-ID."""
-    out = subprocess.run(["notmuch", "search", "--output=files", f"date:{since}..{until}"],
-                         capture_output=True, text=True, check=True).stdout.splitlines()
+    return received(f"date:{since}..{until}")
+
+
+def received(query: str) -> list[str]:
+    """The files of the received mails that a notmuch query finds, one per Message-ID."""
+    out = _notmuch("--output=files", query)
     out = [p for p in out if _MAILBOX.search(p) and not _NOT_RECEIVED.search(p)]
     ids: dict[str, str] = {}
     with ProcessPoolExecutor(WORKERS) as ex:
         for p, i in zip(out, ex.map(_message_id, out, chunksize=200), strict=True):
             ids.setdefault(i or p, p)
     return list(ids.values())
+
+
+def _notmuch(*args: str) -> list[str]:
+    return subprocess.run(["notmuch", "search", *args], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def quoted_share(text: str, earlier: list[str]) -> float:
+    """Share of the 8-word sequences of a normalised text that are in the bodies of earlier messages."""
+    own = _email.shingles(text)
+    old = set().union(*(_email.shingles(re.sub(r"[>|]+", " ", t.translate(_email._CHARS))) for t in earlier))
+    return len(own & old) / len(own) if own else 0.0
+
+
+def _with_quoted(r: dict) -> dict:
+    """A scored reply with `quoted`: None when no earlier message of its thread (first, last three) is in the mailbox."""
+    if r["status"] != "scored" or r["kind"] != "reply":
+        return r
+    with open(r["path"], "rb") as f:
+        m = email.message_from_bytes(f.read(1 << 18), policy=email.policy.compat32)
+    ids = re.findall(r"<([^<>\s\"]+)>", f"{m.get('In-Reply-To', '')} {m.get('References', '')}")
+    earlier = [p[0] for i in dict.fromkeys(ids[:1] + ids[-3:])
+               if (p := _notmuch("--output=files", "--limit=1", f'id:"{i}"'))]
+    return {**r, "quoted": quoted_share(r["text"], [_email._decode(p)["raw"][:MAX_RAW] for p in earlier])
+            if earlier else None}
 
 
 def _message_id(path: str) -> str:
@@ -96,7 +131,8 @@ def prepare(d: Path, since: str, until: str) -> dict:
     for period, (a, b) in (("period", (since, until)), ("2022", BASELINE)):
         fs = files(a, b)
         with ProcessPoolExecutor(WORKERS) as ex:
-            rows += [{**r, "set": period} for r in ex.map(read_mail, fs, chunksize=50)]
+            got = ex.map(_with_quoted, ex.map(read_mail, fs, chunksize=50), chunksize=50)
+            rows += [{**r, "set": period} for r in got]
     _email.write_private(d / "mails.jsonl", rows)
     texts = {r["sha"]: r["text"] for r in rows if r["status"] == "scored"}
     _email.write_private(d / "texts.jsonl", [{"sha": s, "text": t} for s, t in sorted(texts.items())])
@@ -148,8 +184,60 @@ def report(d: Path, seed: int) -> dict:
         m = np.array([all((quarter(r["date"]) if k == "quarter" else r[k]) == v for k, v in kv.items()) for r in rows])
         return share([r for r, x in zip(rows, m, strict=True) if x], f[m])
 
+    def replies(period: str) -> dict:
+        out = {}
+        for name, test in (("reply_clean", lambda q: q is not None and q < QUOTED),
+                           ("reply_quoted", lambda q: q is not None and q >= QUOTED),
+                           ("reply_unknown", lambda q: q is None)):
+            m = np.array([r["set"] == period and r["kind"] == "reply" and test(r.get("quoted")) for r in rows])
+            out[name] = share([r for r, x in zip(rows, m, strict=True) if x], f[m])
+        return out
+
     qs = sorted({quarter(r["date"]) for r in rows if r["set"] == "period"})
     return {"seed": seed, "threshold": t,
-            "period": {k: pick(set="period", kind=k) for k in KINDS},
-            "baseline_2022": {k: pick(set="2022", kind=k) for k in KINDS},
+            "period": {k: pick(set="period", kind=k) for k in KINDS} | replies("period"),
+            "baseline_2022": {k: pick(set="2022", kind=k) for k in KINDS} | replies("2022"),
             "by_quarter": {q: {k: pick(set="period", kind=k, quarter=q) for k in KINDS} for q in qs}}
+
+
+def score_on(host: str, d: Path, seed: int) -> None:
+    """Score `d/texts.jsonl` on the GPU host into `d/scores-SEED.jsonl`; a text that has a score there keeps it."""
+    out, todo = d / f"scores-{seed}.jsonl", d / "todo.jsonl"
+    old = _scores(out) if out.exists() else {}
+    texts = [r for r in map(json.loads, (d / "texts.jsonl").open()) if r["sha"] not in old]
+    if not texts:
+        return
+    _email.write_private(todo, texts)
+    # the texts go through stdin and the scores through stdout: no mail stays on the host
+    cmd = (f"set -e; cd {shlex.quote(GPU_DIR)}; umask 077; t=$(mktemp -d); trap 'rm -rf \"$t\"' EXIT; cat > \"$t/in\"; "
+           f".venv/bin/python gpu_email_score.py \"$t/in\" model-{seed} \"$t/out\" >&2; cat \"$t/out\"")
+    with todo.open("rb") as f:
+        got = subprocess.run(["ssh", "-T", host, f"bash -c {shlex.quote(cmd)}"], stdin=f, capture_output=True,
+                             check=False)
+    todo.unlink()
+    if got.returncode:
+        raise RuntimeError(f"scoring on {host} failed: {got.stderr.decode(errors='replace')[-500:]}")
+    new = [json.loads(x) for x in got.stdout.splitlines()]
+    if {r["sha"] for r in new} != {r["sha"] for r in texts}:
+        raise RuntimeError(f"{host} returned {len(new)} scores for {len(texts)} texts")
+    _email.write_private(out, [{"sha": s, "score": x} for s, x in old.items()] + new)
+
+
+def unread_top(d: Path, host: str, seed: int, n: int, query: str) -> list[dict]:
+    """The `n` unread mails from people that look most LLM-written: score, flagged, date, kind, subject. For the
+    operator's screen: a subject is private."""
+    o = d / "inbox" / "unread"
+    with ProcessPoolExecutor(WORKERS) as ex:
+        rows = [r for r in ex.map(read_mail, received(query)) if r["status"] == "scored" and r["kind"] != "machine"]
+    _email.write_private(o / "texts.jsonl", [{"sha": s, "text": t} for s, t in {r["sha"]: r["text"] for r in rows}.items()])
+    score_on(host, o, seed)
+    s, t = _scores(o / f"scores-{seed}.jsonl") if rows else {}, fitted_threshold(d, seed)
+    rows.sort(key=lambda r: -s[r["sha"]])
+    return [{"score": s[r["sha"]], "flagged": s[r["sha"]] > t, "date": r["date"][:10], "kind": r["kind"],
+             "subject": _subject(r["path"])} for r in rows[:n]]
+
+
+def _subject(path: str) -> str:
+    with open(path, "rb") as f:
+        m = email.message_from_bytes(f.read(1 << 18), policy=email.policy.default)
+    return "".join(c for c in " ".join(str(m["Subject"] or "").split()) if c.isprintable())

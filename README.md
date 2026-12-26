@@ -78,6 +78,7 @@ detbench email prepare              # rows for tools/gpu_email.sh (trains and sc
 detbench email report               # after gpu_email.sh -> results/email-finetune.md, aggregates only
 detbench email inbox-prepare --since D --until D   # mails received in a period, for tools/gpu_email_score.py; private
 detbench email inbox-report            # share flagged by kind, against the mails of 2022; aggregates only
+detbench email unread-top --gpu-host HOST   # unread mails that look most LLM-written; shows private subjects
 detbench email leak-check main..HEAD   # does a git range repeat a private mail? silent when it does not
 detbench attacks                    # one table of every evasion attempt -> results/attacks.md (from results/*.json)
 detbench querycost                  # detector queries per text needed to evade -> results/query-cost.md

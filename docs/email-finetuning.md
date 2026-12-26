@@ -107,3 +107,13 @@ detbench email inbox-prepare --since 2026-11-26 --until 2026-12-26
 python gpu_email_score.py texts.jsonl model-20261222 scores-20261222.jsonl    # on the GPU host, next to gpu_score.py
 detbench email inbox-report   # aggregates only
 ```
+
+Quoted history is removed by `_email.unquoted`. On 288 real replies held out for a comparison of tools it left quoted text in 14.2% and
+removed new text in 0.4%. `inbox-prepare` therefore stores the share of each reply that is in earlier messages of its thread, and the
+report also counts the replies with and without quoted text left (`reply_clean`, `reply_quoted`, `reply_unknown`: no earlier message at hand).
+
+To list the unread mails from people that look most LLM-written, on the operator's screen only (it shows subjects):
+
+```bash
+detbench email unread-top --gpu-host HOST    # or DETBENCH_GPU_HOST; ~/detbench-emails there holds the model and gpu_email_score.py
+```

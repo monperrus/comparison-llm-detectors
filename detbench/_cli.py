@@ -690,6 +690,18 @@ def cmd_email_inbox_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_email_unread_top(args: argparse.Namespace) -> int:
+    from . import _email_inbox
+
+    rows = _email_inbox.unread_top(data_dir() / "emails", args.gpu_host, args.seed, args.n, args.query)
+    if args.json:
+        print(json.dumps(rows))
+    else:
+        for r in rows:
+            print(f"{r['score']:.4f}{'*' if r['flagged'] else ' '} {r['date']} {r['kind']:5} {r['subject']}")
+    return 0
+
+
 def cmd_email_leak(args: argparse.Namespace) -> int:
     from . import _email_eval
 
@@ -900,6 +912,15 @@ def main(argv: list[str] | None = None) -> int:
                       "(tools/gpu_email_score.py); JSON, aggregates only")
     x.add_argument("--seed", type=int, default=20261222)
     x.set_defaults(fn=cmd_email_inbox_report)
+    x = em.add_parser("unread-top", help="the unread mails from people that look most LLM-written (* = over the "
+                      "threshold); shows private subjects, for the operator's screen only")
+    x.add_argument("-n", type=int, default=10)
+    x.add_argument("--gpu-host", default=os.environ.get("DETBENCH_GPU_HOST"), required="DETBENCH_GPU_HOST" not in os.environ,
+                   help="SSH name of the host with the trained model (default: $DETBENCH_GPU_HOST)")
+    x.add_argument("--query", default="tag:kth-inbox and tag:unread", help="notmuch query (default: %(default)s)")
+    x.add_argument("--seed", type=int, default=20261222)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_unread_top)
     x = em.add_parser("generate", help="emails from invented briefs -> data/emails/ai.jsonl (resumable)")
     x.add_argument("--pilot", type=int, help="only the first N jobs per generator and arm")
     x.add_argument("--json", action="store_true")
