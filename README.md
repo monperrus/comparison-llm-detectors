@@ -76,6 +76,8 @@ detbench email generate             # emails from invented briefs, 8 generators 
 detbench email shortcuts            # can format or topic alone tell the two sides apart? (at most 0.65 AUROC)
 detbench email prepare              # rows for tools/gpu_email.sh (trains and scores on a GPU of 11 GB or more)
 detbench email report               # after gpu_email.sh -> results/email-finetune.md, aggregates only
+detbench email inbox-prepare --since D --until D   # mails received in a period, for tools/gpu_email_score.py; private
+detbench email inbox-report            # share flagged by kind, against the mails of 2022; aggregates only
 detbench email leak-check main..HEAD   # does a git range repeat a private mail? silent when it does not
 detbench attacks                    # one table of every evasion attempt -> results/attacks.md (from results/*.json)
 detbench querycost                  # detector queries per text needed to evade -> results/query-cost.md
@@ -291,7 +293,8 @@ finals has a 95% CI upper bound of at most 10%.
 fine-tuned on 878 human mails sent up to 2020 to one academic mailbox and 788 emails that five models wrote from
 invented briefs. It was tested on 343 human mails of 2022 and on emails from other briefs, 300 of them by three models
 it was not trained on (gpt-6.1-sol, claude-opus-5-5, kimi-k3). The 1% threshold was set on 250 human mails of 2021.
-The mails and the trained models are private; only aggregates are published.
+The mails and the trained models are private; only aggregates are published. How it was done:
+[`docs/email-finetuning.md`](docs/email-finetuning.md).
 
 - The fine-tuned desklib catches 99.7% [99.0, 100.0] of the emails of the three unseen models, with 0.6% [0.0, 1.5]
   false alarms on the 2022 mails. The released desklib catches 22.3% [16.3, 28.7], with 1.5% false alarms (E1 and E2

@@ -676,6 +676,20 @@ def cmd_email_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_email_inbox_prepare(args: argparse.Namespace) -> int:
+    from . import _email_inbox
+
+    _show(_email_inbox.prepare(data_dir() / "emails" / "inbox", args.since, args.until), args.json)
+    return 0
+
+
+def cmd_email_inbox_report(args: argparse.Namespace) -> int:
+    from . import _email_inbox
+
+    print(json.dumps(_email_inbox.report(data_dir() / "emails", args.seed)))
+    return 0
+
+
 def cmd_email_leak(args: argparse.Namespace) -> int:
     from . import _email_eval
 
@@ -876,6 +890,16 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--check", action="store_true", help="validate it; silent and exit 0 when valid")
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_email_extract)
+    x = em.add_parser("inbox-prepare", help="mails received in a period, and in 2022 as a reference -> "
+                      "data/emails/inbox/; prints counts only")
+    x.add_argument("--since", required=True, help="YYYY-MM-DD")
+    x.add_argument("--until", required=True, help="YYYY-MM-DD")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_email_inbox_prepare)
+    x = em.add_parser("inbox-report", help="share flagged by the fine-tuned model, from inbox/scores-SEED.jsonl "
+                      "(tools/gpu_email_score.py); JSON, aggregates only")
+    x.add_argument("--seed", type=int, default=20261222)
+    x.set_defaults(fn=cmd_email_inbox_report)
     x = em.add_parser("generate", help="emails from invented briefs -> data/emails/ai.jsonl (resumable)")
     x.add_argument("--pilot", type=int, help="only the first N jobs per generator and arm")
     x.add_argument("--json", action="store_true")
