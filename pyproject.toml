@@ -13,9 +13,11 @@ dependencies = ["numpy", "pandas", "pyarrow", "requests"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "mypy", "ruff", "keyring", "markdown", "scikit-learn",
-       "automated-mail @ https://github.com/monperrus/automated-mail/archive/7abd02cd8d3f927f9b6508533dfb0c873dc5914f.tar.gz"]
+       "automated-mail @ https://github.com/monperrus/automated-mail/archive/7abd02cd8d3f927f9b6508533dfb0c873dc5914f.tar.gz",
+       "talon @ https://github.com/monperrus/talon/archive/9d9b2598c194136073fd72fd8120f1d7ce914ec8.tar.gz"]
 email = ["keyring", "markdown", "scikit-learn",
-         "automated-mail @ https://github.com/monperrus/automated-mail/archive/7abd02cd8d3f927f9b6508533dfb0c873dc5914f.tar.gz"]
+         "automated-mail @ https://github.com/monperrus/automated-mail/archive/7abd02cd8d3f927f9b6508533dfb0c873dc5914f.tar.gz",
+         "talon @ https://github.com/monperrus/talon/archive/9d9b2598c194136073fd72fd8120f1d7ce914ec8.tar.gz"]
 gpu = ["torch", "transformers", "accelerate"]
 
 [project.scripts]

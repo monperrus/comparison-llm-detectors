@@ -108,8 +108,8 @@ python gpu_email_score.py texts.jsonl model-20261222 scores-20261222.jsonl    # 
 detbench email inbox-report   # aggregates only
 ```
 
-Quoted history is removed by `_email.unquoted`. On 288 real replies held out for a comparison of tools it left quoted text in 14.2% and
-removed new text in 0.4%. `inbox-prepare` therefore stores the share of each reply that is in earlier messages of its thread, and the
+Quoted history is removed by [our fork of talon](https://github.com/monperrus/talon) before `normalize`. On 288 real replies held out for
+a comparison of tools it left quoted text in 11.5% and removed new text in 0.4% (`_email.unquoted`: 14.2% and 0.4%). `inbox-prepare` therefore stores the share of each reply that is in earlier messages of its thread, and the
 report also counts the replies with and without quoted text left (`reply_clean`, `reply_quoted`, `reply_unknown`: no earlier message at hand).
 
 To list the unread mails from people that look most LLM-written, on the operator's screen only (it shows subjects):

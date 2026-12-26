@@ -5,8 +5,8 @@ in English and has 50+ words once normalised; it is of one kind: `first` (a pers
 trained and tested on), `reply` (a person's reply or forward) or `machine` (bulk or automatic). The mails of 2022, before
 ChatGPT, are scored in the same way: the share flagged there is the false-alarm rate of each kind.
 
-Quoted history is removed by `_email.unquoted`, the tool that the comparison in `quoted-reply-benchmark` chose. It leaves
-quoted text in some replies, so each reply has `quoted`, the share of its text found in earlier messages of its thread,
+Quoted history is removed by the operator's fork of talon, then by `_email.normalize`, which is frozen by the
+pre-registration and also cuts signatures. Some replies keep quoted text (`quoted-reply-benchmark`), so each reply has `quoted`, the share of its text found in earlier messages of its thread,
 and the report also gives the replies without such text apart (`reply_clean`, `reply_quoted`).
 """
 
@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 from automated_mail import signals
+from talon import quotations
 
 from . import _email
 from ._email_eval import threshold
@@ -66,7 +67,7 @@ def read_mail(path: str) -> dict:
         return {"path": path, "status": "own"}
     row = {"path": path, "kind": kind, "addr": addr, "date": date.astimezone(UTC).isoformat()}
     raw = _email._decode(path)["raw"][:MAX_RAW]
-    text = _email.normalize(raw) if raw else ""
+    text = _email.normalize(quotations.extract_from_plain(raw, new_text_only=True)) if raw else ""
     if _email.words(text) < _email.MIN_WORDS:
         return {**row, "status": "short"}
     if sum(c.isascii() for c in raw) / len(raw) < 0.9 or not _email.is_english(text):

@@ -38,6 +38,10 @@ def test_status(tmp_path):
 
 def test_quoted_text_of_a_reply_is_not_scored(tmp_path):
     assert b.read_mail(mail(tmp_path, body="Thanks.\n\n> " + BODY, Subject="Re: Draft"))["status"] == "short"
+    italian = "Il giorno lun 3 feb 2025 alle ore 10:00 Ann <ann@example.org> ha scritto:"  # not known to _email.unquoted
+    r = b.read_mail(mail(tmp_path, body=BODY + "\n\n" + italian + "\n\nThe earlier message of Ann was about blue ladders.",
+                         Subject="Re: Draft"))
+    assert r["status"] == "scored" and "ladders" not in r["text"] and "scritto" not in r["text"]
 
 
 def test_report(tmp_path):
