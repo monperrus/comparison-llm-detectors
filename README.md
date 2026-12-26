@@ -87,6 +87,12 @@ detbench querycost                  # detector queries per text needed to evade 
 `DETBENCH_DATA` overrides the data directory (default `./data`). The GPU steps need one 80 GB GPU
 (H100 used here); `tools/gpu1_files.py` moves files to and from a Jupyter server (it runs `gpu1_files.py` from [ASSERT-KTH/gpu1](https://github.com/ASSERT-KTH/gpu1), which must be on `PATH` or in `$GPU1_FILES`).
 
+To test any text with the best model (desklib fine-tuned on emails; the model is private, on the GPU host):
+
+```sh
+tools/is_llm_written.py FILE...     # or standard input; verdict and score per text, --json; see --help
+```
+
 ## Findings (2026-11-28)
 
 Full numbers: [`results/report.md`](results/report.md), [`results/summary.json`](results/summary.json).
