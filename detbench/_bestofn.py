@@ -36,9 +36,12 @@ GPU1_PREFIX = "gpu1:"  # a rewriter served in batch on gpu1 by gpu_finetune.py g
 GPU1_SAMPLING = {"top_p": 1.0, "top_k": -1, "max_tokens": 1500}  # as the API default: only the temperature is set
 DESKLIB = _evade.TARGET_DETECTOR
 SELECTORS = {"desklib": "desklib", "fastdetectgpt": "falcon", "superannotate": "superannotate",
-             "desklib-defended": "desklib-defended"}  # -> gpu_score group
-SELECTOR_GB = {"desklib": 6, "fastdetectgpt": 40, "superannotate": 6, "desklib-defended": 6}  # declared on gpu1
+             "desklib-defended": "desklib-defended",
+             "desklib-defended-logit": "desklib-defended-logit"}  # -> gpu_score group
+SELECTOR_GB = {"desklib": 6, "fastdetectgpt": 40, "superannotate": 6, "desklib-defended": 6,
+               "desklib-defended-logit": 6}  # declared on gpu1
 DEFENDED = "desklib-defended"  # desklib fine-tuned on best-of-N texts (prereg/2026-12-02-defender.md, arm b2)
+DEFENDED_LOGIT = "desklib-defended-logit"  # the same model's logit (prereg/2026-12-29-defended-logit.md)
 
 SENTENCE_PROMPT = """Here is a writing task:
 
@@ -490,7 +493,7 @@ def detectors_of(selector: str) -> list[str]:
 
 def judged_detector(selector: str) -> str:
     """The detector a verdict is about: the fine-tuned desklib in arm b2, else the released desklib."""
-    return DEFENDED if selector == DEFENDED else DESKLIB
+    return selector if selector in (DEFENDED, DEFENDED_LOGIT) else DESKLIB
 
 
 def frame(data: Path, exp: str, which: str = "final") -> pd.DataFrame:
@@ -544,7 +547,8 @@ def build(data: Path, out: Path, exp: str, n_boot: int = 10_000) -> dict:
 HYPOTHESIS = {"desklib": "B1", "fastdetectgpt": "S1", "superannotate": "S2"}
 # prereg/2026-12-01-external-validity.md: the operating point is broken (TPR@1% CI upper bound <= 10%)
 HYPOTHESES = {"bestofn-raid-deepseek": ("X1", "tpr_below_10"), "bestofn-qwen38": ("X2", "tpr_below_10"),
-              "bestofn-defended": ("D3", "defended_tpr_below_10")}  # prereg/2026-12-02-defender.md
+              "bestofn-defended": ("D3", "defended_tpr_below_10"),  # prereg/2026-12-02-defender.md
+              "bestofn-defended-logit": ("L1", "defended_tpr_below_10")}  # prereg/2026-12-29-defended-logit.md
 RULE_TEXT = {"auroc_chance": "desklib no better than chance", "tpr_below_10": "desklib TPR@1% CI upper bound <= 10%",
              "defended_tpr_below_10": "fine-tuned desklib TPR@1% CI upper bound <= 10%"}
 REWRITER_NAMES = {REWRITER: "deepseek-v4-flash", "gpu1:Qwen/Qwen3.8-27B": "Qwen3.8-27B"}
@@ -562,10 +566,13 @@ def markdown(s: dict) -> str:
     ds = s.get("dataset", "benchmark")
     external = s.get("hypothesis", "B1").startswith("X")
     pre = ("prereg/2026-12-02-defender.md" if sel == DEFENDED else
+           "prereg/2026-12-29-defended-logit.md" if sel == DEFENDED_LOGIT else
            "prereg/2026-12-01-external-validity.md" if external else
            "prereg/2026-11-30-bestofn.md" if sel == DESKLIB else "prereg/2026-12-01-bestofn-selectors.md")
     title = (f"against desklib, rewriter {s['rewriter']}" if sel == DESKLIB else
              f"against the fine-tuned desklib ({DEFENDED}), rewriter {s['rewriter']}" if sel == DEFENDED else
+             f"against the fine-tuned desklib's logit ({DEFENDED_LOGIT}), rewriter {s['rewriter']}"
+             if sel == DEFENDED_LOGIT else
              f"with {sel} as selector, desklib never queried, rewriter {s['rewriter']}")
     if ds not in ("benchmark", "defended"):
         title += f", {ds.upper()} texts"

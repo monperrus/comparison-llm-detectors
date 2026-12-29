@@ -16,6 +16,7 @@ Detector groups (one model load each):
   openai       openai-community/roberta-large-openai-detector (P(fake) = softmax(logits)[0]).
   desklib-defended  desklib fine-tuned on best-of-N texts (gpu_defend.py), from DEFENDED_MODEL
                (default ~/detbench/defender/model); not in the default --groups.
+  desklib-defended-logit  the same model's logit, before the sigmoid; not in the default --groups.
 
 Official code is expected under EXT (default ~/detbench/ext): Binoculars at
 c8ae2f90d50ee696418bc71d8d9e5020e5f9d7b8, fast-detect-gpt at 971b05202bac2bb504d60c0ac0812fea7a8f7c82,
@@ -40,6 +41,7 @@ DETECTORS = {
     "radar": ("radar",),
     "openai": ("roberta_openai",),
     "desklib-defended": ("desklib-defended",),
+    "desklib-defended-logit": ("desklib-defended-logit",),
 }
 
 
@@ -115,7 +117,7 @@ def desklib_model(name: str | Path = DESKLIB):  # type: ignore[no-untyped-def]
     return AutoTokenizer.from_pretrained(str(name)), DesklibAIDetectionModel.from_pretrained(str(name))
 
 
-def _desklib_scorer(name: str | Path, key: str) -> Callable[[str], dict[str, float]]:
+def _desklib_scorer(name: str | Path, key: str, logit: bool = False) -> Callable[[str], dict[str, float]]:
     import torch
 
     tok, model = desklib_model(name)
@@ -124,7 +126,8 @@ def _desklib_scorer(name: str | Path, key: str) -> Callable[[str], dict[str, flo
     @torch.inference_mode()
     def score(text: str) -> dict[str, float]:
         e = tok(text, padding="max_length", truncation=True, max_length=MAX_LEN, return_tensors="pt").to("cuda:0")
-        return {key: float(torch.sigmoid(model(e["input_ids"], e["attention_mask"])).item())}
+        out = model(e["input_ids"], e["attention_mask"])
+        return {key: float((out if logit else torch.sigmoid(out)).item())}
 
     return score
 
@@ -136,6 +139,11 @@ def desklib_scorer() -> Callable[[str], dict[str, float]]:
 def defended_scorer() -> Callable[[str], dict[str, float]]:
     """desklib fine-tuned on best-of-N texts (gpu_defend.py train), from DEFENDED_MODEL."""
     return _desklib_scorer(DEFENDED, "desklib-defended")
+
+
+def defended_logit_scorer() -> Callable[[str], dict[str, float]]:
+    """The fine-tuned desklib's logit: P(AI) saturates near 1 in single precision, the logit does not."""
+    return _desklib_scorer(DEFENDED, "desklib-defended-logit", logit=True)
 
 
 def superannotate_scorer() -> Callable[[str], dict[str, float]]:
@@ -190,7 +198,8 @@ def openai_scorer() -> Callable[[str], dict[str, float]]:
 
 
 SCORERS = {"falcon": falcon_scorer, "desklib": desklib_scorer, "superannotate": superannotate_scorer,
-           "radar": radar_scorer, "openai": openai_scorer, "desklib-defended": defended_scorer}
+           "radar": radar_scorer, "openai": openai_scorer, "desklib-defended": defended_scorer,
+           "desklib-defended-logit": defended_logit_scorer}
 
 
 def _read(p: Path) -> Iterator[dict]:

@@ -13,6 +13,7 @@ on gpu1 scores defender/texts.jsonl into data/defender/scores.jsonl; `build` rea
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -148,6 +149,20 @@ def build(data: Path, out: Path, n_boot: int = 10_000) -> dict:
     return res
 
 
+def logit_scores(data: Path, want: set[str]) -> dict[tuple[str, str], float]:
+    """The fine-tuned desklib's logits of the b2 texts (data/defender/scores-logit.jsonl), once they exist
+    (prereg/2026-12-29-defended-logit.md): refused unless sigmoid(logit) is the stored probability."""
+    f = data / "defender" / "scores-logit.jsonl"
+    if not f.exists():
+        return {}
+    p = scores(data)
+    lg = {r["sha"]: r["score"] for r in _read(f) if r["sha"] in want}
+    assert set(lg) == want, "a b2 human or starting text lacks a logit"
+    worst = max(abs(1 / (1 + math.exp(-v)) - p[(k, DEFENDED)]) for k, v in lg.items())
+    assert worst < 1e-6, f"sigmoid(logit) differs from the stored probability by {worst}"
+    return {(k, _bestofn.DEFENDED_LOGIT): v for k, v in lg.items()}
+
+
 def selector_scores(data: Path) -> int:
     """data/defended/scores-gpu.jsonl: the four detectors' scores (data/scores-gpu.jsonl) and the fine-tuned
     desklib's (data/defender/scores.jsonl) of the b2 search's humans and starting texts; returns the rows."""
@@ -158,6 +173,7 @@ def selector_scores(data: Path) -> int:
     sc |= {(r["sha"], r["detector"]): r["score"] for r in _read(data / "defender" / "scores.jsonl")
            if r["sha"] in want and r["detector"] == DEFENDED}
     assert len(sc) == len(want) * (len(_bestofn.DETECTORS) + 1), "a b2 human or starting text lacks a score"
+    sc |= logit_scores(data, want)
     rows = [{"sha": k[0], "detector": k[1], "score": v} for k, v in sorted(sc.items())]
     _write(d / "scores-gpu.jsonl", rows)
     return len(rows)

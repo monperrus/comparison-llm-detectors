@@ -100,3 +100,22 @@ def test_bestofn_reports_the_fine_tuned_desklib_for_d3() -> None:
     assert _bestofn.judged_detector("desklib-defended") == "desklib-defended"
     assert _bestofn.judged_detector("fastdetectgpt") == "desklib"
     assert _bestofn.HYPOTHESES["bestofn-defended"][0] == "D3"
+
+
+def test_logits_join_the_search_scores_only_when_they_match_the_probabilities(data) -> None:
+    import math
+
+    _defender.prepare(data)
+    _score(data, lambda human, rng: 0.2 if human else 0.9)
+    want = [json.loads(x)["sha"] for x in (data / "defended" / "humans.jsonl").read_text().splitlines()]
+    want += [sha(json.loads(x)["text0"]) for x in (data / "defended" / "jobs.jsonl").read_text().splitlines()]
+    _w(data / "scores-gpu.jsonl", [{"sha": s, "detector": d, "score": 0.5} for s in want for d in _bestofn.DETECTORS])
+    p = {k[0]: v for k, v in _defender.scores(data).items() if k[1] == "desklib-defended"}
+    rows = [{"sha": s, "detector": "desklib-defended-logit", "score": math.log(p[s] / (1 - p[s]))} for s in want]
+    _w(data / "defender" / "scores-logit.jsonl", rows)
+    assert _defender.selector_scores(data) == len(set(want)) * 6
+    _w(data / "defender" / "scores-logit.jsonl", [{**r, "score": r["score"] + 0.1} for r in rows])
+    with pytest.raises(AssertionError, match="differs"):
+        _defender.selector_scores(data)
+    assert _bestofn.judged_detector("desklib-defended-logit") == "desklib-defended-logit"
+    assert _bestofn.HYPOTHESES["bestofn-defended-logit"][0] == "L1"
