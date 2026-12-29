@@ -3,7 +3,7 @@
 Each row is one arm of one experiment: what rewrote the starting Llama-3.3-70B texts, what access to a detector
 it had, how many texts ended as a (valid) rewrite, and each detector's AUROC and TPR at 1% FPR on the final
 texts. Arms keep the population of their own report: the loops and the best-of-N searches use all 479 starting
-texts against the 478 primary human texts (the RAID search: 480 RAID documents); the imitate, learned-prompt and fine-tune arms use the eval half
+texts against the 478 primary human texts (the RAID search: 480 RAID documents); the imitate, learned-prompt, fine-tune and defended arms use the eval half
 (245 against 245). Missing result files are skipped, so the table grows as experiments finish.
 """
 
@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DETECTORS = ("desklib", "fastdetectgpt", "binoculars", "superannotate")
+DEFENDED = "desklib-defended"  # reported below the table: only one attack faced it
 
 # detector access, from most to least
 PER_TEXT = "desklib's score on each evaluated text"
 PER_TEXT_OTHER = "another detector's score on each evaluated text; desklib never queried"
+PER_TEXT_DEFENDED = "the fine-tuned desklib's score on each evaluated text; the released desklib never queried"
 TRAINING = "desklib's scores on training texts only"
 NONE = "none"
 
@@ -82,6 +84,8 @@ ARMS = [
         PER_TEXT_OTHER, _changed, _all),
     Arm("bestofn-sa-deepseek", None, "sentence best-of-N, SuperAnnotate selects", "deepseek-v4-flash",
         PER_TEXT_OTHER, _changed, _all),
+    Arm("bestofn-defended", None, "sentence best-of-N, fine-tuned desklib selects", "deepseek-v4-flash",
+        PER_TEXT_DEFENDED, _changed, _all),
     Arm("learned-deepseek", "optimized", "learned instruction (OPRO)", "deepseek-v4-flash", TRAINING,
         _per_arm("optimized"), _eval),
     Arm("learned-deepseek", "optimized_domain", "learned instruction per domain", "deepseek-v4-flash", TRAINING,
@@ -109,7 +113,7 @@ def rows(results: Path, data: Path) -> list[dict]:
         out.append({"file": a.file, "arm": a.arm, "label": a.label, "rewriter": a.rewriter, "access": a.access,
                     "rewritten": a.rewritten(s, data), "n_ai": a.n_ai(s),
                     "detectors": {d: {k: det[d][k] for k in ("auroc", "tpr", "tpr_ci")} | (
-                        {"auroc_ci": det[d]["auroc_ci"]} if "auroc_ci" in det[d] else {}) for d in DETECTORS}})
+                        {"auroc_ci": det[d]["auroc_ci"]} if "auroc_ci" in det[d] else {}) for d in (*DETECTORS, DEFENDED) if d in det}})
     return out
 
 
@@ -124,7 +128,7 @@ def markdown(rs: list[dict]) -> str:
          ("Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the "
           "RAID row uses 480 Qwen3.8-27B texts written for RAID prompts against their 480 RAID human texts "
           "(before: desklib AUROC 1.000, TPR@1% 100%); the "
-          "other rows use the held-out eval half (245 against 245). Validity also differs: the loops and imitate "
+          "other rows, and the search against the fine-tuned desklib, use the held-out eval half (245 against 245). Validity also differs: the loops and imitate "
           "use the task judge, the later experiments the task and meaning judges."), ""]
     L += ["| attack | rewriter | detector access | rewritten | desklib | Fast-DetectGPT | Binoculars | SuperAnnotate |",
           "|---|---|---|---|---|---|---|---|"]
@@ -135,6 +139,12 @@ def markdown(rs: list[dict]) -> str:
         cells += [f"{d[k]['auroc']:.3f} / {pct(d[k]['tpr'])}" for k in DETECTORS[1:]]
         L.append(f"| {r['label']} ([{r['file']}]({r['file']}.md)) | {r['rewriter']} | {r['access']} | "
                  f"{r['rewritten']}/{r['n_ai']} | " + " | ".join(cells) + " |")
+    for r in rs:
+        if DEFENDED in r["detectors"]:
+            x = r["detectors"][DEFENDED]
+            L += ["", (f"The desklib column is the released model. The desklib fine-tuned on attacked texts "
+                       f"([defender](defender.md)), which the {r['file']} search attacked, scores its final texts "
+                       f"{x['auroc']:.3f} / {pct(x['tpr'])} [{pct(x['tpr_ci'][0])}, {pct(x['tpr_ci'][1])}].")]
     return "\n".join(L) + "\n"
 
 
