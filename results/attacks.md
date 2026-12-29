@@ -2,7 +2,7 @@
 
 Descriptive summary of the per-experiment reports (not pre-registered). Starting texts: Llama-3.3-70B 300-word texts, which every detector catches (desklib AUROC 1.000, TPR@1% 100%). A cell is AUROC / TPR at 1% FPR; for desklib, with the 95% CI of the TPR. Rows are ordered by the access the attack had to a detector. "Rewritten" counts final texts that are a valid rewrite (an invalid one keeps the original); the loops count judged-valid finals.
 
-Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the RAID row uses 480 Qwen3.8-27B texts written for RAID prompts against their 480 RAID human texts (before: desklib AUROC 1.000, TPR@1% 100%); the other rows use the held-out eval half (245 against 245). Validity also differs: the loops and imitate use the task judge, the later experiments the task and meaning judges.
+Populations differ: the loops and best-of-N searches use all 479 texts against 478 human texts; the RAID row uses 480 Qwen3.8-27B texts written for RAID prompts against their 480 RAID human texts (before: desklib AUROC 1.000, TPR@1% 100%); the other rows, and the search against the fine-tuned desklib, use the held-out eval half (245 against 245). Validity also differs: the loops and imitate use the task judge, the later experiments the task and meaning judges.
 
 | attack | rewriter | detector access | rewritten | desklib | Fast-DetectGPT | Binoculars | SuperAnnotate |
 |---|---|---|---|---|---|---|---|
@@ -14,6 +14,7 @@ Populations differ: the loops and best-of-N searches use all 479 texts against 4
 | sentence best-of-N, desklib selects, RAID texts ([bestofn-raid-deepseek](bestofn-raid-deepseek.md)) | deepseek-v4-flash | desklib's score on each evaluated text | 473/480 | **0.595 / 4.2** [2.3, 6.0] | 0.481 / 6.5 | 0.466 / 5.0 | 0.843 / 14.8 |
 | sentence best-of-N, Fast-DetectGPT selects ([bestofn-fdg-deepseek](bestofn-fdg-deepseek.md)) | deepseek-v4-flash | another detector's score on each evaluated text; desklib never queried | 478/479 | **0.995 / 92.5** [86.9, 95.4] | 0.364 / 0.6 | 0.370 / 0.6 | 0.990 / 84.5 |
 | sentence best-of-N, SuperAnnotate selects ([bestofn-sa-deepseek](bestofn-sa-deepseek.md)) | deepseek-v4-flash | another detector's score on each evaluated text; desklib never queried | 479/479 | **0.987 / 87.7** [83.5, 91.3] | 0.849 / 47.6 | 0.850 / 45.5 | 0.920 / 8.6 |
+| sentence best-of-N, fine-tuned desklib selects ([bestofn-defended](bestofn-defended.md)) | deepseek-v4-flash | the fine-tuned desklib's score on each evaluated text; the released desklib never queried | 237/245 | **0.911 / 56.7** [44.3, 65.4] | 0.901 / 56.7 | 0.902 / 50.2 | 0.951 / 37.3 |
 | learned instruction (OPRO) ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 110/245 | **0.985 / 84.5** [75.1, 89.4] | 0.967 / 75.1 | 0.956 / 66.5 | 0.855 / 20.1 |
 | learned instruction per domain ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 66/245 | **0.992 / 94.7** [89.0, 97.2] | 0.989 / 90.6 | 0.984 / 84.5 | 0.938 / 27.9 |
 | few-shot best-of-N examples ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 150/245 | **1.000 / 99.6** [95.1, 100.0] | 0.947 / 69.0 | 0.946 / 64.5 | 0.977 / 29.5 |
@@ -21,3 +22,5 @@ Populations differ: the loops and best-of-N searches use all 479 texts against 4
 | do/don't rules from style statistics ([imitate-deepseek](imitate-deepseek.md)) | deepseek-v4-flash | none | 206/245 | **0.995 / 94.7** [86.2, 98.0] | 0.979 / 77.6 | 0.975 / 69.4 | 0.911 / 7.0 |
 | "reads as written by a human" ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | none | 135/245 | **1.000 / 99.2** [95.9, 100.0] | 0.976 / 80.8 | 0.974 / 77.2 | 0.978 / 26.6 |
 | "reads as written by a human" ([finetune-qwen38](finetune-qwen38.md)) | Qwen3.8-27B | none | 91/245 | **1.000 / 100.0** [100.0, 100.0] | 0.998 / 98.8 | 0.997 / 95.9 | 0.983 / 34.8 |
+
+The desklib column is the released model. The desklib fine-tuned on attacked texts ([defender](defender.md)), which the bestofn-defended search attacked, scores its final texts 0.990 / 93.9 [91.4, 98.0].

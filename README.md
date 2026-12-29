@@ -70,6 +70,10 @@ detbench finetune check             # C1: the LoRA adapter is applied (after gpu
 detbench finetune ingest            # gpu1 generations -> <arm>/rewrites.jsonl
 detbench finetune finals            # character check + task + meaning judges
 detbench finetune report            # after gpu_score.py -> data/finetune-qwen38/scores-final.jsonl
+# defending desklib against best-of-N (prereg/2026-12-02-defender.md); train with detbench/gpu_defend.py on gpu1:
+detbench defend prepare             # derive/eval split -> data/defender/, the adaptive search's texts -> data/defended/
+detbench defend report              # after gpu_score.py --groups desklib,desklib-defended: new threshold, fine-tuning
+detbench bestofn run --exp bestofn-defended --selector desklib-defended --dataset defended   # the attack rerun
 # desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
 detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
 detbench email generate             # emails from invented briefs, 8 generators (resumable)
@@ -292,6 +296,28 @@ finals has a 95% CI upper bound of at most 10%.
   deepseek. The attack needs a rewriter that writes valid, low-scoring sentences, not just many queries.
 - Azure's content filter blocked some deepseek rewrites of RAID sentences; such a call yields no candidates and
   the sentence stays (amendment 2, counted in the X1 report).
+
+## Defending desklib against best-of-N (2026-12-29)
+
+[`results/defender.md`](results/defender.md) and [`results/bestofn-defended.md`](results/bestofn-defended.md),
+pre-registered in [`prereg/2026-12-02-defender.md`](prereg/2026-12-02-defender.md). Can desklib's owner, who has
+seen attacked texts, win such texts back? The defense used half of the documents of the two deepseek searches above
+(Llama and RAID texts); every number is on the other half (about 245 human and 245 AI texts per dataset).
+
+- **A new threshold does not help (D1 supported).** Set at 5% FPR on the training half's human texts, it catches 6.5%
+  of the attacked Llama texts and 4.5% of the attacked RAID texts.
+- **Fine-tuning does (D2 supported).** desklib fine-tuned on attacked, intermediate, unattacked and human texts catches
+  99.2% of the attacked texts of both datasets at 1% FPR ([98.0, 100.0] and [98.4, 100.0]; released desklib: 2.4% on
+  both), and still 100% of the unattacked ones. It also catches 99.6% of the texts attacked with Qwen3.8-27B, a
+  rewriter it was not trained on.
+- **The same attack, rerun with the fine-tuned desklib's score, does not break it again (D3 refuted).** It still catches
+  93.9% [91.4, 98.0] of the final texts (AUROC 0.990). The search spent 188 queries per text, and 2 of 245 texts
+  end valid at the human median.
+- **This does not show that the defense holds.** The fine-tuned model gives AI texts scores around 0.999998, where
+  single-precision numbers are too coarse to show small gains: in 30% of the search steps the best rewrite tied the
+  current score and was rejected (0.1% in the original search), and 88 of the 245 texts moved by less than 1 logit. An
+  attacker who sees the logit instead of the probability may do better; that is not tested here.
+- The released desklib, never queried, still drops to 56.7% [44.3, 65.4] on these final texts.
 
 ## desklib fine-tuned on emails (2026-12-26)
 

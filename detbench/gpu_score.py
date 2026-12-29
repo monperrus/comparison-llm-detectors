@@ -47,6 +47,7 @@ def falcon_scorer() -> Callable[[str], dict[str, float]]:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    os.environ["MPLBACKEND"] = "agg"  # a Jupyter kernel passes on its inline backend, which the venv lacks
     sys.path.insert(0, str(EXT / "Binoculars"))
     sys.path.insert(0, str(EXT / "fast-detect-gpt" / "scripts"))
     from binoculars.metrics import entropy, perplexity  # official
