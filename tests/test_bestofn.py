@@ -222,3 +222,26 @@ def test_a_hung_judge_call_is_asked_again(tmp_path, monkeypatch):
     with pytest.raises(_generate.LLMError, match="no answer in 600 s"):
         _bestofn.asked(lambda: _generate.complete_tier("medium", "p"))
     assert len(calls) == 3
+
+
+def test_score_step_goes_through_the_ledger_and_waits_while_gpu1_is_busy(tmp_path, monkeypatch) -> None:
+    _write(tmp_path / "cands.jsonl", [{"id": "u", "step": [0, 1], "cands": [{"sha": "s1", "text": "One."}]}])
+    launches, slept = [], []
+
+    def fake_run(cmd):
+        if "launch" in cmd:
+            launches.append(cmd)
+            if len(launches) == 1:
+                raise RuntimeError("exit 2: refused: 6 GB declared + 78.0 GB busy")
+        elif "get" in cmd:
+            _write(tmp_path / "step-scores.jsonl", [{"sha": "s1", "detector": b.DEFENDED, "score": 0.5}])
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(b._evade_api, "_run", fake_run)
+    monkeypatch.setattr(b._evade_api.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(b.time, "sleep", slept.append)
+    b.score_step(tmp_path, (0, 1), "detbench/x", selector=b.DEFENDED)
+    assert len(launches) == 2 and slept[0] == 300 and "--groups desklib-defended" in launches[1][-1]
+    assert [json.loads(x)["score"] for x in (tmp_path / "scores.jsonl").read_text().splitlines()] == [0.5]

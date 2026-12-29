@@ -22,6 +22,8 @@ REPO = Path(__file__).resolve().parent.parent
 GPU1_FILES = [sys.executable, str(REPO / "tools" / "gpu1_files.py")]
 START_GPU1 = Path.home() / "bin" / "start-gpu1.py"
 RUN_GPU1 = Path.home() / "bin" / "tmux_jupyterlab_gpu1.py"
+LEDGER = Path.home() / "bin" / "gpu1_run.py"  # the ledger every job on the shared gpu1 goes through
+OWNER = "comparison-llm-detectors"
 REMOTE = "detbench"  # gpu1 working directory (relative to the Jupyter root = home)
 
 
@@ -68,6 +70,21 @@ def _run(cmd: list[str]) -> str:
     if r.returncode != 0:
         raise RuntimeError(f"{cmd[:3]}: exit {r.returncode}: {(r.stdout + r.stderr)[-500:]}")
     return r.stdout
+
+
+def launch_gpu1(cmd: str, log: str, purpose: str, gpu_mem: int, wait: int = 300, tries: int = 144) -> None:
+    """Start `cmd` detached on gpu1 in ~/REMOTE, through the ledger; while its GPU memory does not fit next to
+    the other agents' runs (the ledger refuses it), ask again every `wait` s."""
+    for t in range(tries):
+        try:
+            _run([str(LEDGER), "launch", "--owner", OWNER, "--purpose", purpose, "--gpu-mem", str(gpu_mem),
+                  "--expected", "1h", "--dir", f"/home/jovyan/{REMOTE}", "--log", f"/home/jovyan/{log}", cmd])
+            return
+        except RuntimeError as e:
+            if "refused:" not in str(e) or t == tries - 1:
+                raise
+            print(f"gpu1 is busy, next try in {wait} s: {e}", file=sys.stderr, flush=True)
+            time.sleep(wait)
 
 
 def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: int = 30, limit: int = 3600) -> None:

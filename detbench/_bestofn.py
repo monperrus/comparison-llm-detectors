@@ -37,6 +37,7 @@ GPU1_SAMPLING = {"top_p": 1.0, "top_k": -1, "max_tokens": 1500}  # as the API de
 DESKLIB = _evade.TARGET_DETECTOR
 SELECTORS = {"desklib": "desklib", "fastdetectgpt": "falcon", "superannotate": "superannotate",
              "desklib-defended": "desklib-defended"}  # -> gpu_score group
+SELECTOR_GB = {"desklib": 6, "fastdetectgpt": 40, "superannotate": 6, "desklib-defended": 6}  # declared on gpu1
 DEFENDED = "desklib-defended"  # desklib fine-tuned on best-of-N texts (prereg/2026-12-02-defender.md, arm b2)
 
 SENTENCE_PROMPT = """Here is a writing task:
@@ -236,11 +237,11 @@ def score_step(d: Path, step: tuple[int, int], remote_dir: str, poll: int = 20, 
     run([str(_evade_api.START_GPU1)])
     run([*_evade_api.GPU1_FILES, "put", str(f), f"{remote_dir}/step-texts.jsonl"])
     marker = f"{remote_dir}/step.done"
-    run([str(_evade_api.RUN_GPU1),
-         (f"cd ~/{_evade_api.REMOTE} && rm -f ~/{marker} ~/{remote_dir}/step-scores.jsonl && setsid nohup sh -c "
-          f"'HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python gpu_score.py --texts ~/{remote_dir}/step-texts.jsonl "
-          f"--out ~/{remote_dir}/step-scores.jsonl --groups {SELECTORS[selector]} && touch ~/{marker}' "
-          f"> ~/{remote_dir}/step.log 2>&1 < /dev/null & echo started")])
+    _evade_api.launch_gpu1(
+        (f"rm -f ~/{marker} ~/{remote_dir}/step-scores.jsonl && HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python "
+         f"gpu_score.py --texts ~/{remote_dir}/step-texts.jsonl --out ~/{remote_dir}/step-scores.jsonl "
+         f"--groups {SELECTORS[selector]} && touch ~/{marker}"),
+        f"{remote_dir}/step.log", f"{d.name}: {selector} scores of step {step}", SELECTOR_GB[selector])
     t0, tmp = time.time(), d / ".marker"
     while time.time() - t0 < limit:
         time.sleep(poll)
