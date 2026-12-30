@@ -146,7 +146,7 @@ after the other, each in its own directory.
 - **Refusals:** the refusal count matches "can't help" / "cannot help" only. The share of all wrong-length rounds is
   reported next to it, because another wording of a refusal is counted only there. The failed-round rule covers both.
 - **Judge:** the medium tier has changed since its instrument check (2026-11-28): it now holds gpt-6.1-terra,
-  claude-sonnet-5-5 and kimi-k3, tried in random order, so an attacker may judge its own texts. The instrument check
+  claude-sonnet-5-5, kimi-k3 and composer-2.5, tried in random order, then fallbacks, so an attacker may judge its own texts. The instrument check
   (60 items, same bounds) is run again on the current tier before it judges these outputs, in a new file; if it fails,
   no text is judged until the judge is fixed in an amendment. The validity rate is reported per judge model.
 - **Cost:** the runs use the operator's subscription quotas. The cost per call is measured on the first calls of round
