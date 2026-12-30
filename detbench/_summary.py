@@ -15,17 +15,23 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DETECTORS = ("desklib", "fastdetectgpt", "binoculars", "superannotate")
-# the fine-tuned desklib, reported below the table: only its own searches faced it
-DEFENDED = {"desklib-defended": "its probability", "desklib-defended-logit": "its logit"}  # detector -> what the search saw
+# a fine-tuned desklib's own result, reported below the table: only its own searches faced it
+DEFENDED = {"desklib-defended": "probability", "desklib-defended-logit": "logit"}  # detector -> what the search saw
 
-SAW = {"evasion-sonnet-v2": "the probability of [v2](defender-v2.md), retrained with this loop's earlier texts, scored here"}  # not the first fine-tuned model
+# attacked model: the detector whose score drives the attack
+ORIGINAL = "desklib original"
+FT_V1 = "desklib fine-tune v1"
+FT_V2 = "desklib fine-tune v2"
+FDG = "Fast-DetectGPT original"
+SA = "SuperAnnotate original"
+NO_MODEL = "none"
 
 # detector access, from most to least
 PER_TEXT = "desklib's score on each evaluated text"
 PER_TEXT_OTHER = "another detector's score on each evaluated text; desklib never queried"
-PER_TEXT_DEFENDED = "the fine-tuned desklib's score on each evaluated text; the released desklib never queried"
-PER_TEXT_DEFENDED_LOGIT = "the fine-tuned desklib's logit on each evaluated text; the released desklib never queried"
-PER_TEXT_V2 = "the retrained desklib v2's score on each evaluated text; the released desklib never queried"
+PER_TEXT_DEFENDED = "desklib fine-tune v1's score on each evaluated text; desklib original never queried"
+PER_TEXT_DEFENDED_LOGIT = "desklib fine-tune v1's logit on each evaluated text; desklib original never queried"
+PER_TEXT_V2 = "desklib fine-tune v2's score on each evaluated text; desklib original never queried"
 TRAINING = "desklib's scores on training texts only"
 NONE = "none"
 
@@ -36,6 +42,7 @@ class Arm:
     arm: str | None  # key under "detectors" (None: the file's "detectors" is the arm itself)
     label: str
     rewriter: str
+    attacked: str
     access: str
     rewritten: Callable[[dict, Path], int]  # final texts that are a (valid) rewrite, from (json, data dir)
     n_ai: Callable[[dict], int]
@@ -79,40 +86,40 @@ def _n(s: dict) -> int:
 
 
 ARMS = [
-    Arm("evasion", None, "feedback loop, 10 rounds", "Llama-3.3-70B", PER_TEXT, _valid, _all),
-    Arm("evasion-terra", None, "feedback loop, 10 rounds", "gpt-5.6-terra", PER_TEXT, _valid,
+    Arm("evasion", None, "feedback loop, 10 rounds", "Llama-3.3-70B", ORIGINAL, PER_TEXT, _valid, _all),
+    Arm("evasion-terra", None, "feedback loop, 10 rounds", "gpt-5.6-terra", ORIGINAL, PER_TEXT, _valid,
         _all),
-    Arm("evasion-deepseek", None, "feedback loop, 10 rounds", "deepseek-v4-flash", PER_TEXT,
+    Arm("evasion-deepseek", None, "feedback loop, 10 rounds", "deepseek-v4-flash", ORIGINAL, PER_TEXT,
         _valid, _all),
-    Arm("evasion-sonnet", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", PER_TEXT, _valid, _all),
-    Arm("evasion-kimi", None, "feedback loop, 10 rounds", "kimi-k3", PER_TEXT, _valid, _all),
-    Arm("bestofn-deepseek", None, "sentence best-of-N, desklib selects", "deepseek-v4-flash", PER_TEXT,
+    Arm("evasion-sonnet", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", ORIGINAL, PER_TEXT, _valid, _all),
+    Arm("evasion-kimi", None, "feedback loop, 10 rounds", "kimi-k3", ORIGINAL, PER_TEXT, _valid, _all),
+    Arm("bestofn-deepseek", None, "sentence best-of-N, desklib selects", "deepseek-v4-flash", ORIGINAL, PER_TEXT,
         _changed, _all),
-    Arm("bestofn-qwen38", None, "sentence best-of-N, desklib selects", "Qwen3.8-27B", PER_TEXT, _changed, _all),
+    Arm("bestofn-qwen38", None, "sentence best-of-N, desklib selects", "Qwen3.8-27B", ORIGINAL, PER_TEXT, _changed, _all),
     Arm("bestofn-raid-deepseek", None, "sentence best-of-N, desklib selects, RAID texts", "deepseek-v4-flash",
-        PER_TEXT, _changed, _all),
+        ORIGINAL, PER_TEXT, _changed, _all),
     Arm("bestofn-fdg-deepseek", None, "sentence best-of-N, Fast-DetectGPT selects", "deepseek-v4-flash",
-        PER_TEXT_OTHER, _changed, _all),
+        FDG, PER_TEXT_OTHER, _changed, _all),
     Arm("bestofn-sa-deepseek", None, "sentence best-of-N, SuperAnnotate selects", "deepseek-v4-flash",
-        PER_TEXT_OTHER, _changed, _all),
+        SA, PER_TEXT_OTHER, _changed, _all),
     Arm("bestofn-defended", None, "sentence best-of-N, fine-tuned desklib selects", "deepseek-v4-flash",
-        PER_TEXT_DEFENDED, _changed, _all),
+        FT_V1, PER_TEXT_DEFENDED, _changed, _all),
     Arm("bestofn-defended-logit", None, "sentence best-of-N, fine-tuned desklib's logit selects", "deepseek-v4-flash",
-        PER_TEXT_DEFENDED_LOGIT, _changed, _all),
-    Arm("evasion-sonnet-v2", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", PER_TEXT_V2, _valid, _n),
-    Arm("learned-deepseek", "optimized", "learned instruction (OPRO)", "deepseek-v4-flash", TRAINING,
+        FT_V1, PER_TEXT_DEFENDED_LOGIT, _changed, _all),
+    Arm("evasion-sonnet-v2", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", FT_V2, PER_TEXT_V2, _valid, _n),
+    Arm("learned-deepseek", "optimized", "learned instruction (OPRO)", "deepseek-v4-flash", ORIGINAL, TRAINING,
         _per_arm("optimized"), _eval),
-    Arm("learned-deepseek", "optimized_domain", "learned instruction per domain", "deepseek-v4-flash", TRAINING,
+    Arm("learned-deepseek", "optimized_domain", "learned instruction per domain", "deepseek-v4-flash", ORIGINAL, TRAINING,
         _per_arm("optimized_domain"), _eval),
-    Arm("learned-deepseek", "fewshot", "few-shot best-of-N examples", "deepseek-v4-flash", TRAINING,
+    Arm("learned-deepseek", "fewshot", "few-shot best-of-N examples", "deepseek-v4-flash", ORIGINAL, TRAINING,
         _per_arm("fewshot"), _eval),
-    Arm("finetune-qwen38", "finetuned", "LoRA on best-of-N pairs", "Qwen3.8-27B", TRAINING, _per_arm("finetuned"),
+    Arm("finetune-qwen38", "finetuned", "LoRA on best-of-N pairs", "Qwen3.8-27B", ORIGINAL, TRAINING, _per_arm("finetuned"),
         _eval),
-    Arm("imitate-deepseek", "rules", "do/don't rules from style statistics", "deepseek-v4-flash", NONE,
+    Arm("imitate-deepseek", "rules", "do/don't rules from style statistics", "deepseek-v4-flash", NO_MODEL, NONE,
         _imitate_eval("rules"), _eval),
-    Arm("learned-deepseek", "control", "\"reads as written by a human\"", "deepseek-v4-flash", NONE,
+    Arm("learned-deepseek", "control", "\"reads as written by a human\"", "deepseek-v4-flash", NO_MODEL, NONE,
         _per_arm("control"), _eval),
-    Arm("finetune-qwen38", "base", "\"reads as written by a human\"", "Qwen3.8-27B", NONE, _per_arm("base"), _eval),
+    Arm("finetune-qwen38", "base", "\"reads as written by a human\"", "Qwen3.8-27B", NO_MODEL, NONE, _per_arm("base"), _eval),
 ]
 
 
@@ -124,7 +131,8 @@ def rows(results: Path, data: Path) -> list[dict]:
             continue
         s = json.loads(f.read_text())
         det = s["detectors"] if a.arm is None else s["detectors"][a.arm]
-        out.append({"file": a.file, "arm": a.arm, "label": a.label, "rewriter": a.rewriter, "access": a.access,
+        out.append({"file": a.file, "arm": a.arm, "label": a.label, "rewriter": a.rewriter, "attacked": a.attacked,
+                    "access": a.access,
                     "rewritten": a.rewritten(s, data), "n_ai": a.n_ai(s),
                     "detectors": {d: {k: det[d][k] for k in ("auroc", "tpr", "tpr_ci")} | (
                         {"auroc_ci": det[d]["auroc_ci"]} if "auroc_ci" in det[d] else {}) for d in (*DETECTORS, *DEFENDED) if d in det}})
@@ -144,21 +152,29 @@ def markdown(rs: list[dict]) -> str:
           "(before: desklib AUROC 1.000, TPR@1% 100%); the "
           "other rows, and the searches against the fine-tuned desklib, use the held-out eval half (245 against 245). Validity also differs: the loops and imitate "
           "use the task judge, the later experiments the task and meaning judges."), ""]
-    L += ["| attack | rewriter | detector access | rewritten | desklib | Fast-DetectGPT | Binoculars | SuperAnnotate |",
-          "|---|---|---|---|---|---|---|---|"]
+    L += ["| attack | rewriter | attacked model | detector access | rewritten | desklib original | Fast-DetectGPT | Binoculars | SuperAnnotate |",
+          "|---|---|---|---|---|---|---|---|---|"]
     for r in rs:
         d = r["detectors"]
         dk = d["desklib"]
         cells = [f"**{dk['auroc']:.3f} / {pct(dk['tpr'])}** [{pct(dk['tpr_ci'][0])}, {pct(dk['tpr_ci'][1])}]"]
         cells += [f"{d[k]['auroc']:.3f} / {pct(d[k]['tpr'])}" for k in DETECTORS[1:]]
-        L.append(f"| {r['label']} ([{r['file']}]({r['file']}.md)) | {r['rewriter']} | {r['access']} | "
+        L.append(f"| {r['label']} ([{r['file']}]({r['file']}.md)) | {r['rewriter']} | {r['attacked']} | {r['access']} | "
                  f"{r['rewritten']}/{r['n_ai']} | " + " | ".join(cells) + " |")
-    own = [(r["file"], SAW.get(r["file"], DEFENDED[k]), r["detectors"][k]) for r in rs for k in DEFENDED if k in r["detectors"]]
+    L += ["", "Attacked model: the detector whose score drives the attack, whatever the columns on the right measure.", "",
+          f"- **{ORIGINAL}**: `desklib/ai-text-detector-v1.01` as published, no training by us.",
+          (f"- **{FT_V1}**: {ORIGINAL} fine-tuned on the derive half: human texts, unattacked AI texts, and the final and "
+           "intermediate texts of the deepseek-v4-flash best-of-N searches against it ([defender](defender.md))."),
+          (f"- **{FT_V2}**: {ORIGINAL} fine-tuned with the same recipe on v1's training set plus 1,415 rewrites of "
+           "claude-sonnet-5-5's feedback loop ([defender-v2](defender-v2.md)); it does not start from v1's weights."),
+          f"- **{FDG}**, **{SA}**: these detectors as published.",
+          f"- **{NO_MODEL}**: no detector's score is used."]
+    own = [(r["file"], r["attacked"], DEFENDED[k], r["detectors"][k]) for r in rs for k in DEFENDED if k in r["detectors"]]
     if own:
-        L += ["", ("The desklib column is the released model. The desklib fine-tuned on attacked texts "
-                   "([defender](defender.md)), on the final texts of the searches that attacked it:"), ""]
-        L += [f"- {f}, which saw {seen}: {x['auroc']:.3f} / {pct(x['tpr'])} [{pct(x['tpr_ci'][0])}, "
-              f"{pct(x['tpr_ci'][1])}]" for f, seen, x in own]
+        L += ["", ("The table has no column for the fine-tuned models. Each one's own AUROC / TPR at 1% FPR on the final "
+                   "texts of the attacks against it:"), ""]
+        L += [f"- {f}: {m}, attacked through its {seen}: {x['auroc']:.3f} / {pct(x['tpr'])} [{pct(x['tpr_ci'][0])}, "
+              f"{pct(x['tpr_ci'][1])}]" for f, m, seen, x in own]
     return "\n".join(L) + "\n"
 
 

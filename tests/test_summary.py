@@ -50,11 +50,19 @@ def test_the_fine_tuned_desklib_is_reported_below_the_table(tmp_path) -> None:
         (tmp_path / f"{f}.json").write_text(json.dumps({"n_units": 245, "final_is_original": 5, "detectors": det}))
     md = sm.markdown(sm.rows(tmp_path, tmp_path))
     assert "240/245" in md and "**0.650 / 2.0**" in md and md.count("0.900 / 50.0 [40.0, 60.0]") == 2
-    assert "saw its probability" in md and "saw its logit" in md
+    assert "v1, attacked through its probability" in md and "v1, attacked through its logit" in md
 
 
 def test_the_loop_against_v2_names_v2(tmp_path) -> None:
     det = _det(0.55, 0.08) | {"desklib-defended": {"auroc": 0.9, "tpr": 0.5, "tpr_ci": [0.4, 0.6]}}
     (tmp_path / "evasion-sonnet-v2.json").write_text(json.dumps({"n": 245, "judged_valid": 245, "detectors": det}))
     md = sm.markdown(sm.rows(tmp_path, tmp_path))
-    assert "245/245" in md and "saw the probability of [v2]" in md and "saw its probability" not in md
+    assert "245/245" in md and "| desklib fine-tune v2 |" in md and "v2, attacked through its probability" in md
+    assert "| desklib fine-tune v1 |" not in md
+
+
+def test_every_arm_names_its_attacked_model() -> None:
+    by_file = {a.file: a.attacked for a in sm.ARMS if a.arm is None}
+    assert by_file["evasion-sonnet"] == sm.ORIGINAL and by_file["bestofn-defended-logit"] == sm.FT_V1
+    assert by_file["bestofn-fdg-deepseek"] == sm.FDG and by_file["bestofn-sa-deepseek"] == sm.SA
+    assert all((a.attacked == sm.NO_MODEL) == (a.access == sm.NONE) for a in sm.ARMS)
