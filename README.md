@@ -78,6 +78,8 @@ detbench defend report              # after gpu_score.py --groups desklib,deskli
 detbench bestofn run --exp bestofn-defended --selector desklib-defended --dataset defended   # the attack rerun
 #   the same attack on the logit (prereg/2026-12-29-defended-logit.md); needs data/defender/scores-logit.jsonl:
 detbench bestofn run --exp bestofn-defended-logit --selector desklib-defended-logit --dataset defended
+detbench defend transfer-texts      # the feedback loops' eval-half texts -> data/defense-transfer/texts.jsonl
+detbench defend transfer            # after gpu_score.py --groups desklib,desklib-defended: does the defense catch them?
 # desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
 detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
 detbench email generate             # emails from invented briefs, 8 generators (resumable)
@@ -339,7 +341,15 @@ seen attacked texts, win such texts back? The defense used half of the documents
   (4,851 against 3,319), yet the fine-tuned desklib still catches 95.1% [90.6, 97.6] of the final texts (AUROC 0.991),
   and again 2 of 245 texts end valid at the human median. During the search (before the
   validity walk-back) the median text moves by 1.8 logits (1.5 without the logit), against 13.4 for the released desklib.
-- **What this does not show.** The defense holds against this attack at this budget (7 rewrites per sentence, two passes,
+- **It does not carry over to claude-sonnet-5-5 (G1 refuted, 2026-12-30)**
+  ([`results/defense-transfer.md`](results/defense-transfer.md), pre-registered in
+  [`prereg/2026-12-30-defense-transfer.md`](prereg/2026-12-30-defense-transfer.md)). Of the texts that sonnet's feedback
+  loop wrote against the released desklib, the fine-tuned one catches 25.3% [17.1, 39.1] (released: 3.7%), without the
+  attacker ever querying it. The loops of gpt-5.6-terra and deepseek-v4-flash are caught at 97.6% each, although neither
+  loop was in the fine-tuning set, so the miss comes from the attacker model, not from feedback loops. Part of it is
+  sonnet's ordinary writing: of its texts that were never attacked, the fine-tuned desklib catches 75.6% [69.5, 86.6]
+  (released: 54.9%).
+- **What this does not show.** The defense holds against best-of-N at this budget (7 rewrites per sentence, two passes,
   about 188 queries per text), one run each. A longer search, another rewriter or a gradient-based attack on the
   weights is not tested.
 - The released desklib, never queried, drops to 56.7% [44.3, 65.4] on the final texts of the first search and to 40.8%

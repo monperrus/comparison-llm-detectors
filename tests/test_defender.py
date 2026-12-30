@@ -119,3 +119,18 @@ def test_logits_join_the_search_scores_only_when_they_match_the_probabilities(da
         _defender.selector_scores(data)
     assert _bestofn.judged_detector("desklib-defended-logit") == "desklib-defended-logit"
     assert _bestofn.HYPOTHESES["bestofn-defended-logit"][0] == "L1"
+
+
+def test_transfer_check_and_verdict() -> None:
+    import pytest
+
+    from detbench import _defense_transfer as dt
+
+    rs = [{"sha": "h", "kind": "human"}, {"sha": "a", "kind": "attacked"}]
+    stored = {("h", d): 0.5 for d in _defender.DETECTORS}
+    assert dt.check(rs, dict(stored), stored) == 0
+    with pytest.raises(ValueError, match="instrument check failed"):
+        dt.check(rs, {k: 0.6 for k in stored}, stored)
+    assert dt.verdict({"tpr": 0.9, "tpr_ci": [0.8, 0.95]})[0] == "supported"
+    assert "in part" in dt.verdict({"tpr": 0.6, "tpr_ci": [0.4, 0.7]})[1]
+    assert "specific" in dt.verdict({"tpr": 0.2, "tpr_ci": [0.1, 0.49]})[1]

@@ -579,6 +579,24 @@ def cmd_defend_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_defend_transfer_texts(args: argparse.Namespace) -> int:
+    from . import _defense_transfer
+
+    n = _defense_transfer.prepare(data_dir())
+    if args.json:
+        print(json.dumps({"texts": n}))
+    return 0
+
+
+def cmd_defend_transfer(args: argparse.Namespace) -> int:
+    from . import _defense_transfer
+
+    s = _defense_transfer.build(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({"G1": s["G1"], "reading": s["reading"]}))
+    return 0
+
+
 def _bestofn_selectors() -> list[str]:
     from . import _bestofn
 
@@ -919,6 +937,15 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_defend_report)
+    x = df.add_parser("transfer-texts", help="eval-half texts of the feedback loops -> data/defense-transfer/texts.jsonl")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_transfer_texts)
+    x = df.add_parser("transfer", help="G1 -> results/defense-transfer.md + .json (after gpu_score.py --groups "
+                      "desklib,desklib-defended on defense-transfer/texts.jsonl)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_transfer)
     x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")
