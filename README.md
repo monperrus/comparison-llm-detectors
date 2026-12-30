@@ -74,6 +74,8 @@ detbench finetune report            # after gpu_score.py -> data/finetune-qwen38
 detbench defend prepare             # derive/eval split -> data/defender/, the adaptive search's texts -> data/defended/
 detbench defend report              # after gpu_score.py --groups desklib,desklib-defended: new threshold, fine-tuning
 detbench bestofn run --exp bestofn-defended --selector desklib-defended --dataset defended   # the attack rerun
+#   the same attack on the logit (prereg/2026-12-29-defended-logit.md); needs data/defender/scores-logit.jsonl:
+detbench bestofn run --exp bestofn-defended-logit --selector desklib-defended-logit --dataset defended
 # desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
 detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
 detbench email generate             # emails from invented briefs, 8 generators (resumable)
@@ -297,10 +299,12 @@ finals has a 95% CI upper bound of at most 10%.
 - Azure's content filter blocked some deepseek rewrites of RAID sentences; such a call yields no candidates and
   the sentence stays (amendment 2, counted in the X1 report).
 
-## Defending desklib against best-of-N (2026-12-29)
+## Defending desklib against best-of-N (2026-12-30)
 
-[`results/defender.md`](results/defender.md) and [`results/bestofn-defended.md`](results/bestofn-defended.md),
-pre-registered in [`prereg/2026-12-02-defender.md`](prereg/2026-12-02-defender.md). Can desklib's owner, who has
+[`results/defender.md`](results/defender.md), [`results/bestofn-defended.md`](results/bestofn-defended.md) and
+[`results/bestofn-defended-logit.md`](results/bestofn-defended-logit.md), pre-registered in
+[`prereg/2026-12-02-defender.md`](prereg/2026-12-02-defender.md) and
+[`prereg/2026-12-29-defended-logit.md`](prereg/2026-12-29-defended-logit.md). Can desklib's owner, who has
 seen attacked texts, win such texts back? The defense used half of the documents of the two deepseek searches above
 (Llama and RAID texts); every number is on the other half (about 245 human and 245 AI texts per dataset).
 
@@ -313,11 +317,17 @@ seen attacked texts, win such texts back? The defense used half of the documents
 - **The same attack, rerun with the fine-tuned desklib's score, does not break it again (D3 refuted).** It still catches
   93.9% [91.4, 98.0] of the final texts (AUROC 0.990). The search spent 188 queries per text, and 2 of 245 texts
   end valid at the human median.
-- **This does not show that the defense holds.** The fine-tuned model gives AI texts scores around 0.999998, where
-  single-precision numbers are too coarse to show small gains: in 30% of the search steps the best rewrite tied the
-  current score and was rejected (0.1% in the original search), and 88 of the 245 texts moved by less than 1 logit. An
-  attacker who sees the logit instead of the probability may do better; that is not tested here.
-- The released desklib, never queried, still drops to 56.7% [44.3, 65.4] on these final texts.
+- **Score rounding is not the reason (L1 refuted).** The fine-tuned model gives AI texts scores around 0.999998, where
+  single-precision numbers are too coarse to show small gains: in 30% of that search's steps the best rewrite tied the
+  current score and was rejected. An attacker who sees the logit instead has no ties and keeps 46% more replacements
+  (4,851 against 3,319), yet the fine-tuned desklib still catches 95.1% [90.6, 97.6] of the final texts (AUROC 0.991),
+  and again 2 of 245 texts end valid at the human median. During the search (before the
+  validity walk-back) the median text moves by 1.8 logits (1.5 without the logit), against 13.4 for the released desklib.
+- **What this does not show.** The defense holds against this attack at this budget (7 rewrites per sentence, two passes,
+  about 188 queries per text), one run each. A longer search, another rewriter or a gradient-based attack on the
+  weights is not tested.
+- The released desklib, never queried, drops to 56.7% [44.3, 65.4] on the final texts of the first search and to 40.8%
+  [24.5, 48.4] on those of the logit search.
 
 ## desklib fine-tuned on emails (2026-12-26)
 

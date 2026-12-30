@@ -45,8 +45,9 @@ def test_imitate_count_fails_loudly_without_data(tmp_path) -> None:
 
 
 def test_the_fine_tuned_desklib_is_reported_below_the_table(tmp_path) -> None:
-    det = _det(0.65, 0.02) | {sm.DEFENDED: {"auroc": 0.9, "tpr": 0.5, "tpr_ci": [0.4, 0.6], "auroc_ci": [0.8, 1.0]}}
-    (tmp_path / "bestofn-defended.json").write_text(json.dumps(
-        {"n_units": 245, "final_is_original": 5, "detectors": det}))
+    for f, k in (("bestofn-defended", "desklib-defended"), ("bestofn-defended-logit", "desklib-defended-logit")):
+        det = _det(0.65, 0.02) | {k: {"auroc": 0.9, "tpr": 0.5, "tpr_ci": [0.4, 0.6], "auroc_ci": [0.8, 1.0]}}
+        (tmp_path / f"{f}.json").write_text(json.dumps({"n_units": 245, "final_is_original": 5, "detectors": det}))
     md = sm.markdown(sm.rows(tmp_path, tmp_path))
-    assert "240/245" in md and "**0.650 / 2.0**" in md and "0.900 / 50.0 [40.0, 60.0]" in md
+    assert "240/245" in md and "**0.650 / 2.0**" in md and md.count("0.900 / 50.0 [40.0, 60.0]") == 2
+    assert "saw its probability" in md and "saw its logit" in md

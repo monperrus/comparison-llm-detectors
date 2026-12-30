@@ -22,7 +22,8 @@ SEARCHES = {"bestofn-deepseek": "best-of-N, deepseek-v4-flash, desklib selects",
             "bestofn-sa-deepseek": "best-of-N, deepseek-v4-flash, SuperAnnotate selects",
             "bestofn-raid-deepseek": "best-of-N, deepseek-v4-flash, desklib selects, RAID texts",
             "bestofn-qwen38": "best-of-N, Qwen3.8-27B, desklib selects",
-            "bestofn-defended": "best-of-N, deepseek-v4-flash, fine-tuned desklib selects"}
+            "bestofn-defended": "best-of-N, deepseek-v4-flash, fine-tuned desklib selects",
+            "bestofn-defended-logit": "best-of-N, deepseek-v4-flash, fine-tuned desklib's logit selects"}
 
 
 def _read(p: Path) -> list[dict]:
