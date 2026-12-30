@@ -304,6 +304,17 @@ def cmd_evade_finals(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evade_meaning(args: argparse.Namespace) -> int:
+    from . import _loop_meaning
+
+    if _loop_meaning.judge(data_dir(), _run_pool, args.workers):
+        return 1
+    s = _loop_meaning.build(data_dir(), Path(args.out), n_boot=args.n_boot)
+    if args.json:
+        print(json.dumps({k: {x: v[x] for x in ("kept", "evaded", "evaded_kept", "n")} for k, v in s["loops"].items()}))
+    return 0
+
+
 def cmd_evade_round1_texts(args: argparse.Namespace) -> int:
     d = data_dir() / args.exp
     rounds, _ = _evade.read_state(d / "loop")
@@ -782,6 +793,13 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_finals)
+    x = es.add_parser("meaning", help="exploratory: do the loops' final texts keep the content? meaning judge -> "
+                      "results/loop-meaning.md + .json")
+    x.add_argument("--workers", type=int, default=8)
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_evade_meaning)
     x = es.add_parser("round1-texts", help="data/EXP/texts-round1.jsonl: the round-1 rewrites, for gpu_score.py")
     x.add_argument("--exp", default="evade-terra", help="experiment directory under data/ (default evade-terra)")
     x.add_argument("--json", action="store_true")

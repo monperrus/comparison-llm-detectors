@@ -9,6 +9,7 @@ From the existing runs, not pre-registered. A query is one score of one text by 
 | feedback loop, Llama-3.3-70B | 0/479 | – | 10.0 | – |
 | feedback loop, gpt-5.6-terra | 65/479 | 4 [2, 6] | 9.2 | 68 |
 | feedback loop, deepseek-v4-flash | 34/479 | 6 [5, 9] | 9.7 | 137 |
+| feedback loop, claude-sonnet-5-5 | 302/479 | 3 [2, 5] | 5.9 | 9 |
 | best-of-N, deepseek-v4-flash, desklib selects | 166/479 | 147 [112, 177] | 172.8 | 499 |
 | best-of-N, deepseek-v4-flash, Fast-DetectGPT selects | 463/479 | 84 [77, 91] | 87.3 | 90 |
 | best-of-N, deepseek-v4-flash, SuperAnnotate selects | 23/479 | 133 [112, 161] | 187.0 | 3,894 |
@@ -24,6 +25,7 @@ From the existing runs, not pre-registered. A query is one score of one text by 
 | feedback loop, Llama-3.3-70B | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
 | feedback loop, gpt-5.6-terra | 2.1 | 4.0 | 9.2 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 | 13.6 |
 | feedback loop, deepseek-v4-flash | 0.0 | 0.4 | 2.3 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 | 7.1 |
+| feedback loop, claude-sonnet-5-5 | 9.4 | 31.1 | 50.3 | 63.0 | 63.0 | 63.0 | 63.0 | 63.0 | 63.0 | 63.0 |
 | best-of-N, deepseek-v4-flash, desklib selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.0 | 32.8 | 34.7 | 34.7 |
 | best-of-N, deepseek-v4-flash, Fast-DetectGPT selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.2 | 86.0 | 96.7 | 96.7 | 96.7 |
 | best-of-N, deepseek-v4-flash, SuperAnnotate selects | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.8 | 4.8 | 4.8 | 4.8 |

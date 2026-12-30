@@ -175,3 +175,25 @@ def test_loop_scoring_goes_through_the_gpu1_ledger(tmp_path, monkeypatch) -> Non
     api.score_on_gpu1("~/detbench/evade-jobs.jsonl", d, "detbench/evade-x", 3, poll=0)
     launch = [c for c in runs if c[0] == str(api.LEDGER)]
     assert len(launch) == 1 and "gpu_evade.py score" in launch[0][-1] and "scored-3.done" in launch[0][-1]
+
+
+def test_meaning_judge_must_pass_its_check_before_judging(tmp_path, monkeypatch) -> None:
+    import json
+
+    import pytest
+
+    from detbench import _loop_meaning as lm
+
+    (tmp_path / "bestofn-deepseek").mkdir()
+    items = [{"kind": k, "id": str(i), "task": "t", "original": "o", "rewrite": k}
+             for k in ("faithful", "altered", "other_doc") for i in range(20)]
+    (tmp_path / lm.CHECK_ITEMS).write_text("".join(json.dumps(r) + "\n" for r in items))
+
+    def pool(todo, one, out, workers):
+        with out.open("a") as f:
+            f.writelines(json.dumps(one(t)) + "\n" for t in todo)
+        return len(todo), 0
+
+    monkeypatch.setattr(lm._bestofn, "meaning", lambda t, o, r: {"valid": True, "model": "m"})  # says YES to all
+    with pytest.raises(ValueError, match="fails its check"):
+        lm.judge(tmp_path, pool, 1)

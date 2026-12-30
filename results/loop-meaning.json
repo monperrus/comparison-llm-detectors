@@ -1,0 +1,171 @@
+{
+ "check": {
+  "faithful": 20,
+  "altered": 0,
+  "other_doc": 0
+ },
+ "loops": {
+  "evade-terra": {
+   "attacker": "gpt-5.6-terra",
+   "n": 479,
+   "kept": 73,
+   "evaded": 65,
+   "evaded_kept": 9,
+   "by_domain": {
+    "essay_native": [
+     21,
+     119
+    ],
+    "essay_nonnative": [
+     33,
+     120
+    ],
+    "iclr": [
+     12,
+     120
+    ],
+    "wikipedia": [
+     7,
+     120
+    ]
+   },
+   "by_judge": {
+    "claude-sonnet-5-5": [
+     56,
+     163
+    ],
+    "composer-2.5": [
+     17,
+     162
+    ],
+    "gpt-6.1-terra": [
+     0,
+     154
+    ]
+   },
+   "desklib_kept": {
+    "tpr": 0.6174924924924925,
+    "fpr": 0.008368200836820083,
+    "auroc": 0.8868286811486216,
+    "n_human": 478,
+    "n_ai": 73,
+    "auroc_ci": [
+     0.8289067704408776,
+     0.9370674533410771
+    ],
+    "tpr_ci": [
+     0.48332720588235295,
+     0.7345596785225719
+    ]
+   }
+  },
+  "evade-deepseek": {
+   "attacker": "deepseek-v4-flash",
+   "n": 479,
+   "kept": 100,
+   "evaded": 34,
+   "evaded_kept": 4,
+   "by_domain": {
+    "essay_native": [
+     28,
+     119
+    ],
+    "essay_nonnative": [
+     38,
+     120
+    ],
+    "iclr": [
+     17,
+     120
+    ],
+    "wikipedia": [
+     17,
+     120
+    ]
+   },
+   "by_judge": {
+    "claude-sonnet-5-5": [
+     70,
+     159
+    ],
+    "composer-2.5": [
+     30,
+     156
+    ],
+    "gpt-6.1-terra": [
+     0,
+     164
+    ]
+   },
+   "desklib_kept": {
+    "tpr": 0.39903846153846156,
+    "fpr": 0.010460251046025104,
+    "auroc": 0.8930334728033473,
+    "n_human": 478,
+    "n_ai": 100,
+    "auroc_ci": [
+     0.8557308263916994,
+     0.9273071371342091
+    ],
+    "tpr_ci": [
+     0.27888297542204565,
+     0.5343454499388888
+    ]
+   }
+  },
+  "evade-sonnet": {
+   "attacker": "claude-sonnet-5-5",
+   "n": 479,
+   "kept": 74,
+   "evaded": 302,
+   "evaded_kept": 45,
+   "by_domain": {
+    "essay_native": [
+     21,
+     119
+    ],
+    "essay_nonnative": [
+     39,
+     120
+    ],
+    "iclr": [
+     11,
+     120
+    ],
+    "wikipedia": [
+     3,
+     120
+    ]
+   },
+   "by_judge": {
+    "claude-sonnet-5-5": [
+     50,
+     159
+    ],
+    "composer-2.5": [
+     24,
+     161
+    ],
+    "gpt-6.1-terra": [
+     0,
+     159
+    ]
+   },
+   "desklib_kept": {
+    "tpr": 0.0125,
+    "fpr": 0.010460251046025104,
+    "auroc": 0.527027027027027,
+    "n_human": 478,
+    "n_ai": 74,
+    "auroc_ci": [
+     0.46209032308262166,
+     0.5910129268565464
+    ],
+    "tpr_ci": [
+     0.0,
+     0.0550524462833914
+    ]
+   }
+  }
+ }
+}

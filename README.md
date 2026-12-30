@@ -34,7 +34,9 @@ detbench evade report --out results # after gpu_score.py on texts-final.jsonl ->
 # API attacker (desklib scored on gpu1), e.g. EXP=evade-deepseek, ATTACKER=azure/deepseek-flash:
 detbench evade api-loop --exp EXP --attacker ATTACKER   # data/EXP/loop/: 10 rewrite rounds
 detbench evade finals --exp EXP && detbench evade round1-texts --exp EXP
+#   (evade-sonnet and evade-kimi first need their own check: detbench evade judge-check --exp EXP)
 detbench evade report --exp EXP     # after gpu_score.py on texts-final and texts-round1 -> data/EXP/scores-*.jsonl
+detbench evade meaning              # exploratory: do the loops keep the content? -> results/loop-meaning.md
 # a model imitates human writing from its measured tells (prereg/2026-11-30-imitate-human.md):
 detbench imitate rules              # data/imitate-deepseek/rules.json from the derive half; prints the rules
 detbench imitate run                # one rewrite per starting text, arms rules and control
@@ -124,14 +126,15 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 
 [`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
 had to a detector (`detbench attacks`). The attacks that get desklib below 45% TPR at 1% FPR all had
-desklib's score on each evaluated text: the terra and deepseek feedback loops (43.0%, 29.4%) and sentence-level
+desklib's score on each evaluated text: the feedback loops of claude-sonnet-5-5 (2.7%, AUROC 0.505), terra (43.0%) and deepseek (29.4%), and sentence-level
 best-of-N (1.9%, AUROC 0.652; 4.2% on RAID texts; 31.3% with Qwen3.8-27B as rewriter). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
 at 92.5% and 87.7%. Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
 training texts, leave desklib at 84.5–99.6% on held-out texts.
 
 What per-text access costs ([`results/query-cost.md`](results/query-cost.md), exploratory, from the same runs):
-- **Feedback loops:** the texts they evade, they evade fast (median 4 desklib queries for terra, 6 for
-  deepseek), but only 7–14% of texts get there in 10 rounds.
+- **Feedback loops:** the texts they evade, they evade fast (median 3 desklib queries for
+  sonnet, 4 for terra, 6 for deepseek). In 10 rounds 63% of the texts get there with sonnet, 7–14% with the other two.
+  Most of these texts do not keep the original's content (see the next section).
 - **Best-of-N, desklib's operating threshold (score 0.943 at ~1% FPR):** the search gets 473 of 479 texts
   under it, with a median of 84 queries per text, 75% within 100 queries. These counts are at search level,
   before the validity judges.
@@ -146,10 +149,11 @@ What per-text access costs ([`results/query-cost.md`](results/query-cost.md), ex
 
 ## Evasion by black-box prompting (2026-11-29)
 
-Pre-registered in [`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md). Three attackers,
+Pre-registered in [`prereg/2026-11-28-prompt-evasion.md`](prereg/2026-11-28-prompt-evasion.md). Four attackers,
 Llama-3.3-70B ([`results/evasion.md`](results/evasion.md)), gpt-5.6-terra
-([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2) and deepseek-v4-flash
-([`results/evasion-deepseek.md`](results/evasion-deepseek.md), amendment 4), each rewrote the same 479 Llama-3.3-70B
+([`results/evasion-terra.md`](results/evasion-terra.md), amendment 2), deepseek-v4-flash
+([`results/evasion-deepseek.md`](results/evasion-deepseek.md), amendment 4) and claude-sonnet-5-5
+([`results/evasion-sonnet.md`](results/evasion-sonnet.md), amendment 5), each rewrote the same 479 Llama-3.3-70B
 texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming for the human median score
 (0.040).
 
@@ -171,6 +175,18 @@ texts (300 words) for up to 10 rounds, each time seeing desklib's score, aiming 
   fall less than with terra: Fast-DetectGPT 17.3%, Binoculars 12.9% (AUROC ≈0.70), SuperAnnotate 0.2%.
   Unlike terra, deepseek needs the loop: after one rewrite desklib still catches 91.5%, Fast-DetectGPT
   50.5% (exploratory, 468 units). deepseek refused 1 of 4,668 rewrites.
+- **claude-sonnet-5-5 as the attacker breaks desklib (E4 supported, 2026-12-30):** 302/479 texts (63.0%) evaded, 109 of
+  120 ICLR reviews, 95 of 120 Wikipedia articles, 98 of 239 essays. desklib separates the final texts from human text no
+  better than chance (AUROC 0.505 [0.470, 0.542]) and catches 2.7% [1.5, 5.4] at 1% FPR. The three detectors that were
+  never queried rank them as more human than human text (AUROC 0.36–0.38, TPR@1% at most 0.6%). One rewrite is not
+  enough for desklib (37.0% [29.6, 43.0] caught after round 1, exploratory). sonnet refused none of its 2,812 rewrites.
+- **The loops mostly do not keep the content** ([`results/loop-meaning.md`](results/loop-meaning.md), exploratory). Their
+  validity judge asks only whether a text does its writing task. The meaning judge of the best-of-N experiments finds
+  the starting text's content kept in 74 of sonnet's 479 final texts, 73 of terra's and 100 of deepseek's: they drop and
+  invent facts and examples. The share depends on the judge model (for sonnet's texts, from 0% with gpt-6.1-terra to
+  31% with claude-sonnet-5-5). On sonnet's 74 kept texts, desklib is still at chance (AUROC 0.527 [0.462, 0.591]), but
+  only 45 texts both evade and keep their content. For an attack that must keep the content, sentence-level best-of-N
+  (below) is the stronger evidence.
 
 ## A model imitates human writing from its measured tells (2026-11-30)
 
