@@ -93,10 +93,9 @@ def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: in
     for f in ("rounds.jsonl", "scores.jsonl"):
         _run([*GPU1_FILES, "put", str(d / f), f"{remote_dir}/{f}"])
     marker = f"{remote_dir}/scored-{rnd}.done"
-    _run([str(RUN_GPU1),
-          (f"cd ~/{REMOTE} && rm -f ~/{marker} && setsid nohup sh -c 'HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python "
-          f"gpu_evade.py score --jobs {jobs_remote} --dir ~/{remote_dir} && touch ~/{marker}' "
-          f"> ~/{remote_dir}/score-{rnd}.log 2>&1 < /dev/null & echo started")])
+    launch_gpu1((f"rm -f ~/{marker} && HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python gpu_evade.py score "
+                 f"--jobs {jobs_remote} --dir ~/{remote_dir} && touch ~/{marker}"),
+                f"{remote_dir}/score-{rnd}.log", f"{d.parent.name}: desklib scores of round {rnd}", 6)
     t0 = time.time()
     tmp = d / ".marker"
     while time.time() - t0 < limit:

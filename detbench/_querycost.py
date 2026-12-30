@@ -16,7 +16,8 @@ from . import _bestofn
 
 BUDGETS = (1, 2, 5, 10, 25, 50, 100, 200, 400, 800)
 LOOPS = {"evade": "feedback loop, Llama-3.3-70B", "evade-terra": "feedback loop, gpt-5.6-terra",
-         "evade-deepseek": "feedback loop, deepseek-v4-flash"}
+         "evade-deepseek": "feedback loop, deepseek-v4-flash",
+         "evade-sonnet": "feedback loop, claude-sonnet-5-5", "evade-kimi": "feedback loop, kimi-k3"}
 SEARCHES = {"bestofn-deepseek": "best-of-N, deepseek-v4-flash, desklib selects",
             "bestofn-fdg-deepseek": "best-of-N, deepseek-v4-flash, Fast-DetectGPT selects",
             "bestofn-sa-deepseek": "best-of-N, deepseek-v4-flash, SuperAnnotate selects",

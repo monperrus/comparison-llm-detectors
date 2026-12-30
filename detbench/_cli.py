@@ -243,9 +243,9 @@ def cmd_evade_jobs(args: argparse.Namespace) -> int:
 
 
 def cmd_evade_judge_check(args: argparse.Namespace) -> int:
-    d = data_dir() / "evade"
-    out = d / "judge-check.jsonl"
-    items = _evade.check_items(read_jsonl(d / "jobs.jsonl"))
+    out = _evade.judge_check_file(data_dir(), args.exp)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    items = _evade.check_items(read_jsonl(data_dir() / "evade" / "jobs.jsonl"))
     done = {(r["kind"], r["id"]) for r in read_jsonl(out)}
     todo = [it for it in items if (it["kind"], it["id"]) not in done]
 
@@ -261,8 +261,8 @@ def cmd_evade_judge_check(args: argparse.Namespace) -> int:
 
 def cmd_evade_finals(args: argparse.Namespace) -> int:
     base, d = data_dir() / "evade", data_dir() / args.exp
-    if not _evade.check_passes(read_jsonl(base / "judge-check.jsonl"))["pass"]:
-        print("error: the validity judge has not passed its instrument check (detbench evade judge-check)",
+    if not _evade.check_passes(read_jsonl(_evade.judge_check_file(data_dir(), args.exp)))["pass"]:
+        print(f"error: the validity judge has not passed its instrument check (detbench evade judge-check --exp {args.exp})",
               file=sys.stderr)
         return 1
     job_rows = {j["id"]: j for j in read_jsonl(base / "jobs.jsonl")}
@@ -772,6 +772,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_jobs)
     x = es.add_parser("judge-check", help="instrument check of the validity judge; silent when it passes")
+    x.add_argument("--exp", default="evade", help="experiment whose texts it will judge (default evade; the first "
+                   "three experiments share one check)")
     x.add_argument("--workers", type=int, default=6)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_judge_check)
@@ -784,7 +786,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--exp", default="evade-terra", help="experiment directory under data/ (default evade-terra)")
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_evade_round1_texts)
-    x = es.add_parser("report", help="results/evasion[-terra|-deepseek].md + .json")
+    x = es.add_parser("report", help="results/evasion[-terra|-deepseek|-sonnet|-kimi].md + .json")
     x.add_argument("--exp", default="evade", help="experiment directory under data/ (default evade)")
     x.add_argument("--out", default="results")
     x.add_argument("--n-boot", type=int, default=10_000)

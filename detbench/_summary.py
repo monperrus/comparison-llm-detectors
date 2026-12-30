@@ -77,6 +77,8 @@ ARMS = [
         _all),
     Arm("evasion-deepseek", None, "feedback loop, 10 rounds", "deepseek-v4-flash", PER_TEXT,
         _valid, _all),
+    Arm("evasion-sonnet", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", PER_TEXT, _valid, _all),
+    Arm("evasion-kimi", None, "feedback loop, 10 rounds", "kimi-k3", PER_TEXT, _valid, _all),
     Arm("bestofn-deepseek", None, "sentence best-of-N, desklib selects", "deepseek-v4-flash", PER_TEXT,
         _changed, _all),
     Arm("bestofn-qwen38", None, "sentence best-of-N, desklib selects", "Qwen3.8-27B", PER_TEXT, _changed, _all),

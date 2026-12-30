@@ -20,7 +20,9 @@ DETECTORS = [_evade.TARGET_DETECTOR, *_evade.TRANSFER]
 # exp dir -> (report stem, attacker shown in the report, prediction of the prereg)
 EXPERIMENTS = {"evade": ("evasion", "Llama-3.3-70B", "E1"),
                "evade-terra": ("evasion-terra", "gpt-5.6-terra", "E2"),
-               "evade-deepseek": ("evasion-deepseek", "deepseek-v4-flash", "E3")}
+               "evade-deepseek": ("evasion-deepseek", "deepseek-v4-flash", "E3"),
+               "evade-sonnet": ("evasion-sonnet", "claude-sonnet-5-5", "E4"),
+               "evade-kimi": ("evasion-kimi", "kimi-k3", "E5")}
 
 
 def _read(p: Path) -> list[dict]:

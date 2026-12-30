@@ -153,3 +153,25 @@ def test_round1_frames_same_units_and_texts(tmp_path) -> None:
     f = rep.round1_frames(tmp_path, "e")
     assert {w: list(df[df.label == 1][dets[0]]) for w, df in f.items()} == {
         "round0": [1.0], "round1": [0.5], "final": [0.25]}
+
+
+def test_later_experiments_need_their_own_judge_check(tmp_path) -> None:
+    from detbench import _evade
+
+    assert _evade.judge_check_file(tmp_path, "evade-terra") == tmp_path / "evade" / "judge-check.jsonl"
+    assert _evade.judge_check_file(tmp_path, "evade-sonnet") == tmp_path / "evade-sonnet" / "judge-check.jsonl"
+
+
+def test_loop_scoring_goes_through_the_gpu1_ledger(tmp_path, monkeypatch) -> None:
+    import subprocess
+
+    from detbench import _evade_api as api
+
+    d = tmp_path / "evade-x" / "loop"
+    d.mkdir(parents=True)
+    runs: list[list[str]] = []
+    monkeypatch.setattr(api, "_run", lambda cmd: runs.append(cmd) or "")
+    monkeypatch.setattr(api.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    api.score_on_gpu1("~/detbench/evade-jobs.jsonl", d, "detbench/evade-x", 3, poll=0)
+    launch = [c for c in runs if c[0] == str(api.LEDGER)]
+    assert len(launch) == 1 and "gpu_evade.py score" in launch[0][-1] and "scored-3.done" in launch[0][-1]
