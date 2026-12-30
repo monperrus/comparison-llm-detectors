@@ -159,3 +159,10 @@ def test_v2_verdict_needs_every_bar() -> None:
 
     assert v2.h1(res(0.90, 0.99)) == "supported"
     assert v2.h1(res(0.89, 1.0)) == "refuted" and v2.h1(res(1.0, 0.98)) == "refuted"
+
+
+def test_h2_readings() -> None:
+    from detbench import _defender_v2 as v2
+
+    assert v2.h2({"tpr_ci": [0.0, 0.10]})[0] == "supported"
+    assert "weakens" in v2.h2({"tpr_ci": [0.2, 0.89]})[1] and "resists" in v2.h2({"tpr_ci": [0.8, 0.90]})[1]

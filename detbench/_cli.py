@@ -260,12 +260,14 @@ def cmd_evade_judge_check(args: argparse.Namespace) -> int:
 
 
 def cmd_evade_finals(args: argparse.Namespace) -> int:
-    base, d = data_dir() / "evade", data_dir() / args.exp
+    from . import _evade_api
+
+    d = data_dir() / args.exp
     if not _evade.check_passes(read_jsonl(_evade.judge_check_file(data_dir(), args.exp)))["pass"]:
         print(f"error: the validity judge has not passed its instrument check (detbench evade judge-check --exp {args.exp})",
               file=sys.stderr)
         return 1
-    job_rows = {j["id"]: j for j in read_jsonl(base / "jobs.jsonl")}
+    job_rows = {j["id"]: j for j in read_jsonl(_evade_api.jobs_file(data_dir(), args.exp))}
     rounds, scores = _evade.read_state(d / "loop")
     cache_f = d / "validity.jsonl"
     cache = {(r["id"], r["round"]): r["valid"] for r in read_jsonl(cache_f)}
@@ -338,7 +340,8 @@ def cmd_evade_report(args: argparse.Namespace) -> int:
 def cmd_evade_api_loop(args: argparse.Namespace) -> int:
     from . import _evade_api
 
-    _evade_api.run(data_dir(), args.exp, args.attacker, args.rounds, args.workers)
+    _evade_api.run(data_dir(), args.exp, args.attacker, args.rounds, args.workers,
+                   defended_model=args.defended_model)
     return 0
 
 
@@ -615,6 +618,24 @@ def cmd_defend_v2_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_defend_v2_loop_jobs(args: argparse.Namespace) -> int:
+    from . import _defender_v2
+
+    n = _defender_v2.loop_jobs(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
+def cmd_defend_v2_loop_report(args: argparse.Namespace) -> int:
+    from . import _defender_v2
+
+    s = _defender_v2.build_loop(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({"H2": s["H2"], "reading": s["reading"]}))
+    return 0
+
+
 def _bestofn_selectors() -> list[str]:
     from . import _bestofn
 
@@ -851,6 +872,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--attacker", default="gpt-5.6-terra")
     x.add_argument("--rounds", type=int, default=10)
     x.add_argument("--workers", type=int, default=8)
+    x.add_argument("--defended-model", help="attack this fine-tuned desklib (directory on gpu1, relative to the home) "
+                   "instead of the released one; needs data/EXP/jobs.jsonl (detbench defend v2-loop-jobs)")
     x.set_defaults(fn=cmd_evade_api_loop)
     im = sub.add_parser("imitate", help="a model imitates human writing from its measured tells "
                         "(prereg/2026-11-30-imitate-human.md)").add_subparsers(dest="imitate_cmd", required=True)
@@ -974,6 +997,16 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_defend_v2_report)
+    x = df.add_parser("v2-loop-jobs", help="arm c2: starting texts, target and round 0 of sonnet's loop against v2 -> "
+                      "data/evade-sonnet-v2/ (only if H1 is supported)")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_v2_loop_jobs)
+    x = df.add_parser("v2-loop-report", help="H2 -> results/evasion-sonnet-v2.md + .json (after gpu_score.py with "
+                      "DEFENDED_MODEL on evade-sonnet-v2/texts-final.jsonl)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_v2_loop_report)
     x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")

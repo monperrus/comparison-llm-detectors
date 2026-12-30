@@ -197,3 +197,27 @@ def test_meaning_judge_must_pass_its_check_before_judging(tmp_path, monkeypatch)
     monkeypatch.setattr(lm._bestofn, "meaning", lambda t, o, r: {"valid": True, "model": "m"})  # says YES to all
     with pytest.raises(ValueError, match="fails its check"):
         lm.judge(tmp_path, pool, 1)
+
+
+def test_a_loop_against_a_fine_tuned_model_needs_its_own_jobs(tmp_path) -> None:
+    import pytest
+
+    from detbench import _evade_api as api
+
+    (tmp_path / "evade").mkdir()
+    (tmp_path / "evade" / "jobs.jsonl").write_text("")
+    with pytest.raises(ValueError, match="its own jobs"):  # the released desklib's jobs, a fine-tuned scorer
+        api.run(tmp_path, "evade-x", "m", 1, 1, defended_model="detbench/m")
+    (tmp_path / "evade-x").mkdir()
+    (tmp_path / "evade-x" / "jobs.jsonl").write_text("")
+    with pytest.raises(ValueError, match="its own jobs"):  # the reverse
+        api.run(tmp_path, "evade-x", "m", 1, 1)
+
+
+def test_rewrite_prompt_decimals() -> None:
+    from detbench import gpu_evade as g
+
+    s = {"job": {"task": "t", "target": 0.0000145}, "rounds": {0: {"text": "x"}}, "scores": {0: 0.9999983}}
+    assert "1.0000" in g.rewrite_prompt(s) and "below 0.0000," in g.rewrite_prompt(s)
+    s["job"]["decimals"] = 7
+    assert "0.9999983. The scores" in g.rewrite_prompt(s) and "below 0.0000145," in g.rewrite_prompt(s)

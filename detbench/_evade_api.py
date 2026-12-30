@@ -87,14 +87,16 @@ def launch_gpu1(cmd: str, log: str, purpose: str, gpu_mem: int, wait: int = 300,
             time.sleep(wait)
 
 
-def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: int = 30, limit: int = 3600) -> None:
+def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: int = 30, limit: int = 3600,
+                  defended_model: str | None = None) -> None:
     """Upload the loop files, score the new rounds with desklib on gpu1 (detached), fetch scores back."""
     _run([str(START_GPU1)])  # ~/bin scripts run with their own interpreter
     for f in ("rounds.jsonl", "scores.jsonl"):
         _run([*GPU1_FILES, "put", str(d / f), f"{remote_dir}/{f}"])
     marker = f"{remote_dir}/scored-{rnd}.done"
-    launch_gpu1((f"rm -f ~/{marker} && HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python gpu_evade.py score "
-                 f"--jobs {jobs_remote} --dir ~/{remote_dir} && touch ~/{marker}"),
+    env, det = (f"DEFENDED_MODEL=$HOME/{defended_model} ", " --detector desklib-defended") if defended_model else ("", "")
+    launch_gpu1((f"rm -f ~/{marker} && {env}HF_HUB_OFFLINE=1 ~/detbench/venv/bin/python gpu_evade.py score "
+                 f"--jobs {jobs_remote} --dir ~/{remote_dir}{det} && touch ~/{marker}"),
                 f"{remote_dir}/score-{rnd}.log", f"{d.parent.name}: desklib scores of round {rnd}", 6)
     t0 = time.time()
     tmp = d / ".marker"
@@ -108,12 +110,24 @@ def score_on_gpu1(jobs_remote: str, d: Path, remote_dir: str, rnd: int, poll: in
     raise RuntimeError(f"gpu1 scoring of round {rnd} did not finish in {limit} s (see ~/{remote_dir}/score-{rnd}.log)")
 
 
-def run(data: Path, exp: str, attacker: str, rounds: int, workers: int, max_passes: int = 50) -> None:
-    jobs = _read(data / "evade" / "jobs.jsonl")
+def jobs_file(data: Path, exp: str) -> Path:
+    """The experiment's own starting texts and target (an attack on another detector), else those of `evade`."""
+    own = data / exp / "jobs.jsonl"
+    return own if own.exists() else data / "evade" / "jobs.jsonl"
+
+
+def run(data: Path, exp: str, attacker: str, rounds: int, workers: int, max_passes: int = 50,
+        defended_model: str | None = None) -> None:
+    jobs = _read(jobs_file(data, exp))
+    own = jobs_file(data, exp).parent.name == exp
+    if (defended_model is not None) != (own and exp != "evade"):
+        raise ValueError(f"{exp}: a loop with its own jobs attacks a fine-tuned desklib, and only such a loop does")
     d = data / exp / "loop"
-    seed_round0(data / "evade" / "loop", d)
+    if not own:
+        seed_round0(data / "evade" / "loop", d)
     remote_dir = f"{REMOTE}/{exp}"
-    _run([*GPU1_FILES, "put", str(data / "evade" / "jobs.jsonl"), f"{REMOTE}/evade-jobs.jsonl"])
+    jobs_remote = f"{remote_dir}/jobs.jsonl" if own else f"{REMOTE}/evade-jobs.jsonl"
+    _run([*GPU1_FILES, "put", str(jobs_file(data, exp)), jobs_remote])
     for rnd in range(1, rounds + 1):
         for p in range(max_passes):
             if not g.pending_gen(g.state(jobs, d), rnd):
@@ -129,7 +143,7 @@ def run(data: Path, exp: str, attacker: str, rounds: int, workers: int, max_pass
         st = g.state(jobs, d)
         if any(rnd in s["rounds"] and s["rounds"][rnd]["text"] is not None and rnd not in s["scores"]
                for s in st.values()):
-            score_on_gpu1(f"~/{REMOTE}/evade-jobs.jsonl", d, remote_dir, rnd)
+            score_on_gpu1(f"~/{jobs_remote}", d, remote_dir, rnd, defended_model=defended_model)
         st = g.state(jobs, d)
         print(f"round {rnd} scored; done {sum(s['done'] for s in st.values())}/{len(st)}", flush=True)
         if all(s["done"] for s in st.values()):

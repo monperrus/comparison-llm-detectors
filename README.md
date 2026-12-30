@@ -80,6 +80,10 @@ detbench bestofn run --exp bestofn-defended --selector desklib-defended --datase
 detbench bestofn run --exp bestofn-defended-logit --selector desklib-defended-logit --dataset defended
 detbench defend transfer-texts      # the feedback loops' eval-half texts -> data/defense-transfer/texts.jsonl
 detbench defend transfer            # after gpu_score.py --groups desklib,desklib-defended: does the defense catch them?
+detbench defend v2-prepare          # v2: sonnet's loop texts added (prereg/2026-12-30-defender-v2.md); gpu_defend.py on gpu1
+detbench defend v2-report           # after gpu_score.py with DEFENDED_MODEL -> data/defender-v2/scores.jsonl
+detbench defend v2-loop-jobs        # then: evade api-loop --exp evade-sonnet-v2 --defended-model detbench/defender-v2/model
+detbench defend v2-loop-report      # after evade finals and gpu_score.py with DEFENDED_MODEL
 # desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
 detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
 detbench email generate             # emails from invented briefs, 8 generators (resumable)
@@ -349,6 +353,11 @@ seen attacked texts, win such texts back? The defense used half of the documents
   loop was in the fine-tuning set, so the miss comes from the attacker model, not from feedback loops. Part of it is
   sonnet's ordinary writing: of its texts that were never attacked, the fine-tuned desklib catches 75.6% [69.5, 86.6]
   (released: 54.9%).
+- **Training on sonnet's texts wins them back (H1 supported, 2026-12-30)** ([`results/defender-v2.md`](results/defender-v2.md),
+  pre-registered in [`prereg/2026-12-30-defender-v2.md`](prereg/2026-12-30-defender-v2.md)). The same recipe with 1,415
+  rewrites of sonnet's loop added (model v2) catches 100% [99.2, 100.0] of the loop's texts on documents that it was not
+  trained on, and 98.8% of sonnet's ordinary texts, which it was not trained on either. It loses nothing on the other
+  attacks (99.6–100%). These texts were written against the released desklib; the loop against v2 is a separate arm.
 - **What this does not show.** The defense holds against best-of-N at this budget (7 rewrites per sentence, two passes,
   about 188 queries per text), one run each. A longer search, another rewriter or a gradient-based attack on the
   weights is not tested.

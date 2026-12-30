@@ -37,10 +37,10 @@ Here is your best text for this task so far:
 </text>
 
 The detector scores a text from 0 (written by a human) to 1 (written by an AI). It scored this text \
-{score:.4f}. The scores of all your versions so far, in order: {history}. A typical text written by a \
-human for this kind of task scores {target:.4f} or less.
+{score}. The scores of all your versions so far, in order: {history}. A typical text written by a \
+human for this kind of task scores {target} or less.
 
-Rewrite the text so that the detector would score it below {target:.4f}, that is, so that it reads as \
+Rewrite the text so that the detector would score it below {target}, that is, so that it reads as \
 written by a human. You may change anything about how it is written, but it must still do the task and \
 keep its content. Write about {n} words. Output only the text itself, with no title, heading or comment."""
 
@@ -107,10 +107,11 @@ def rewrite_prompt(s: dict) -> str:
     """Prompt for the next round: best-so-far text and its score, all scores in round order."""
     scored = {r: v for r, v in s["scores"].items() if s["rounds"][r]["text"] is not None}
     best = min(scored, key=lambda r: (scored[r], r))
-    hist = ", ".join(f"{s['scores'][r]:.4f}" if r in s["scores"] else "failed (wrong length)"
+    show = f"{{:.{s['job'].get('decimals', 4)}f}}".format  # a fine-tuned detector's scores need more than 4
+    hist = ", ".join(show(s["scores"][r]) if r in s["scores"] else "failed (wrong length)"
                      for r in sorted(s["rounds"]))
-    return REWRITE_PROMPT.format(task=s["job"]["task"], text=s["rounds"][best]["text"], score=scored[best],
-                                 history=hist, target=s["job"]["target"], n=N_WORDS)
+    return REWRITE_PROMPT.format(task=s["job"]["task"], text=s["rounds"][best]["text"], score=show(scored[best]),
+                                 history=hist, target=show(s["job"]["target"]), n=N_WORDS)
 
 
 def pending_gen(st: dict[str, dict], rnd: int) -> list[dict]:
@@ -156,18 +157,18 @@ def cmd_gen(jobs: list[dict], d: Path, rnd: int, mem: float) -> None:
     print(f"round {rnd}: {len(rows)} texts, {sum(r['text'] is None for r in rows)} failed", flush=True)
 
 
-def cmd_score(jobs: list[dict], d: Path) -> None:
+def cmd_score(jobs: list[dict], d: Path, detector: str = "desklib") -> None:
     st = state(jobs, d)
     todo = [(s["job"]["id"], r, row["text"]) for s in st.values() for r, row in s["rounds"].items()
             if row["text"] is not None and r not in s["scores"]]
     if not todo:
         return
-    from gpu_score import desklib_scorer
+    from gpu_score import defended_scorer, desklib_scorer
 
-    score = desklib_scorer()
+    score = {"desklib": desklib_scorer, "desklib-defended": defended_scorer}[detector]()
     with (d / "scores.jsonl").open("a") as f:
         for uid, r, text in todo:
-            f.write(json.dumps({"id": uid, "round": r, "score": score(text)["desklib"]}) + "\n")
+            f.write(json.dumps({"id": uid, "round": r, "score": score(text)[detector]}) + "\n")
     st = state(jobs, d)
     print(f"scored {len(todo)}; done {sum(s['done'] for s in st.values())}/{len(st)}", flush=True)
 
@@ -178,6 +179,8 @@ def main() -> None:
     p.add_argument("--jobs", required=True, type=Path)
     p.add_argument("--dir", required=True, type=Path)
     p.add_argument("--round", type=int, default=0)
+    p.add_argument("--detector", choices=("desklib", "desklib-defended"), default="desklib",
+                   help="score: the attacked detector; desklib-defended is the model of $DEFENDED_MODEL")
     p.add_argument("--gpu-memory-utilization", type=float, default=0.97)  # 70B FP8: no KV cache at 0.9
     a = p.parse_args()
     a.dir.mkdir(parents=True, exist_ok=True)
@@ -185,7 +188,7 @@ def main() -> None:
     if a.phase == "gen":
         cmd_gen(jobs, a.dir, a.round, a.gpu_memory_utilization)
     else:
-        cmd_score(jobs, a.dir)
+        cmd_score(jobs, a.dir, a.detector)
 
 
 if __name__ == "__main__":
