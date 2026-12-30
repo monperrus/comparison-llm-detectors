@@ -84,6 +84,8 @@ detbench defend v2-prepare          # v2: sonnet's loop texts added (prereg/2026
 detbench defend v2-report           # after gpu_score.py with DEFENDED_MODEL -> data/defender-v2/scores.jsonl
 detbench defend v2-loop-jobs        # then: evade api-loop --exp evade-sonnet-v2 --defended-model detbench/defender-v2/model
 detbench defend v2-loop-report      # after evade finals and gpu_score.py with DEFENDED_MODEL
+detbench defend compare-prepare     # v2 against the email model (prereg/2026-12-30-v2-vs-email.md): texts to score
+detbench defend compare-report      # after gpu_email_score.py with each model -> data/v2-vs-email/{v2,email,v2-emails}.jsonl
 # desklib fine-tuned on emails (prereg/2026-12-22-email-finetune.md); private mails stay under data/emails/:
 detbench email extract              # human mails before 2022-11-30 from notmuch; prints counts only
 detbench email generate             # emails from invented briefs, 8 generators (resumable)
@@ -390,6 +392,10 @@ The mails and the trained models are private; only aggregates are published. How
 - On the benchmark's 300-word texts it improves too: 93.0% TPR at 1% FPR, against 80.8%.
 - Asking the model to sound human hides emails from the released desklib (10.0% caught, 34.7% otherwise), not from the
   fine-tuned one (99.3%).
+- Compared with the retrained desklib v2 ([`results/v2-vs-email.md`](results/v2-vs-email.md), pre-registered in
+  [`prereg/2026-12-30-v2-vs-email.md`](prereg/2026-12-30-v2-vs-email.md); neither is fine-tuned from the other): on emails of
+  the three unseen models v2 catches 79.3% [73.0, 85.3], this model 99.7%; on unattacked 300-word texts v2 99.8%, this model
+  96.7%; on texts rewritten sentence by sentence against the original desklib v2 99.6%, this model 5.3% [1.2, 11.4].
 - Limits: one mailbox, English first messages, briefs written by a language model, and no human mail later than 2022.
   On 69 recent applications of unknown authorship it flags 43, the released desklib 5. This may be AI use, or a change
   in how people write since 2022: the experiment cannot tell, and a flag does not prove that a person used AI.

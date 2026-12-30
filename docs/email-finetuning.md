@@ -83,8 +83,8 @@ text from the private mails before it is published.
 - No human mail after 2022 was tested, because its author cannot be known. If people now write differently, some
   of them may be flagged wrongly.
 - It flags polished drafts, so a flag does not separate "written by AI" from "corrected by AI".
-- It was not attacked. The released desklib falls to 1.9% when a rewriter can query its score
-  ([`results/attacks.md`](../results/attacks.md)).
+- No rewriter has queried it. On texts rewritten sentence by sentence against the released desklib, it catches 5.3%
+  ([`results/v2-vs-email.md`](../results/v2-vs-email.md)).
 - A flag is not proof about a person.
 
 ## Do it again

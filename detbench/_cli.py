@@ -636,6 +636,24 @@ def cmd_defend_v2_loop_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_defend_compare_prepare(args: argparse.Namespace) -> int:
+    from . import _model_compare
+
+    n = _model_compare.prepare(data_dir())
+    if args.json:
+        print(json.dumps({"texts_to_score": n}))
+    return 0
+
+
+def cmd_defend_compare_report(args: argparse.Namespace) -> int:
+    from . import _model_compare
+
+    s = _model_compare.build(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({"check": s["check"]}))
+    return 0
+
+
 def _bestofn_selectors() -> list[str]:
     from . import _bestofn
 
@@ -1007,6 +1025,15 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_defend_v2_loop_report)
+    x = df.add_parser("compare-prepare", help="v2 against the email model: texts to score -> data/v2-vs-email/texts.jsonl")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_compare_prepare)
+    x = df.add_parser("compare-report", help="v2 against the email model -> results/v2-vs-email.md + .json (after "
+                      "gpu_email_score.py on the emails' GPU host)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_compare_report)
     x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")

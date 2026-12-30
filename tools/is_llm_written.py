@@ -22,7 +22,8 @@ how good it is (results/email-finetune.md, docs/email-finetuning.md):
 limits:
   - Tested on English prose. It is best on first emails, less sure on other texts, untested on other languages.
   - It also flags human drafts polished by an LLM. A flag is not proof about a person.
-  - It was not tested against rewriters that try to evade it.
+  - Rewriters evade it: it catches 5% of the 300-word texts rewritten sentence by sentence against the original desklib
+    (results/v2-vs-email.md).
 
 how it works:
   The text is cleaned as in training (greeting, sign-off, signature, quoted history, links and markdown go), then
