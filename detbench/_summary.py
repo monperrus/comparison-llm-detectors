@@ -18,11 +18,14 @@ DETECTORS = ("desklib", "fastdetectgpt", "binoculars", "superannotate")
 # the fine-tuned desklib, reported below the table: only its own searches faced it
 DEFENDED = {"desklib-defended": "its probability", "desklib-defended-logit": "its logit"}  # detector -> what the search saw
 
+SAW = {"evasion-sonnet-v2": "the probability of [v2](defender-v2.md), retrained with this loop's earlier texts, scored here"}  # not the first fine-tuned model
+
 # detector access, from most to least
 PER_TEXT = "desklib's score on each evaluated text"
 PER_TEXT_OTHER = "another detector's score on each evaluated text; desklib never queried"
 PER_TEXT_DEFENDED = "the fine-tuned desklib's score on each evaluated text; the released desklib never queried"
 PER_TEXT_DEFENDED_LOGIT = "the fine-tuned desklib's logit on each evaluated text; the released desklib never queried"
+PER_TEXT_V2 = "the retrained desklib v2's score on each evaluated text; the released desklib never queried"
 TRAINING = "desklib's scores on training texts only"
 NONE = "none"
 
@@ -71,6 +74,10 @@ def _all(s: dict) -> int:
     return s["n_units"]
 
 
+def _n(s: dict) -> int:
+    return s["n"]
+
+
 ARMS = [
     Arm("evasion", None, "feedback loop, 10 rounds", "Llama-3.3-70B", PER_TEXT, _valid, _all),
     Arm("evasion-terra", None, "feedback loop, 10 rounds", "gpt-5.6-terra", PER_TEXT, _valid,
@@ -92,6 +99,7 @@ ARMS = [
         PER_TEXT_DEFENDED, _changed, _all),
     Arm("bestofn-defended-logit", None, "sentence best-of-N, fine-tuned desklib's logit selects", "deepseek-v4-flash",
         PER_TEXT_DEFENDED_LOGIT, _changed, _all),
+    Arm("evasion-sonnet-v2", None, "feedback loop, 10 rounds", "claude-sonnet-5-5", PER_TEXT_V2, _valid, _n),
     Arm("learned-deepseek", "optimized", "learned instruction (OPRO)", "deepseek-v4-flash", TRAINING,
         _per_arm("optimized"), _eval),
     Arm("learned-deepseek", "optimized_domain", "learned instruction per domain", "deepseek-v4-flash", TRAINING,
@@ -145,7 +153,7 @@ def markdown(rs: list[dict]) -> str:
         cells += [f"{d[k]['auroc']:.3f} / {pct(d[k]['tpr'])}" for k in DETECTORS[1:]]
         L.append(f"| {r['label']} ([{r['file']}]({r['file']}.md)) | {r['rewriter']} | {r['access']} | "
                  f"{r['rewritten']}/{r['n_ai']} | " + " | ".join(cells) + " |")
-    own = [(r["file"], DEFENDED[k], r["detectors"][k]) for r in rs for k in DEFENDED if k in r["detectors"]]
+    own = [(r["file"], SAW.get(r["file"], DEFENDED[k]), r["detectors"][k]) for r in rs for k in DEFENDED if k in r["detectors"]]
     if own:
         L += ["", ("The desklib column is the released model. The desklib fine-tuned on attacked texts "
                    "([defender](defender.md)), on the final texts of the searches that attacked it:"), ""]

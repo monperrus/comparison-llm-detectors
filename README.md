@@ -131,9 +131,10 @@ gpt-oss-20b). Primary metric: TPR at 1% FPR, 300 words, ICLR + essays + Wikipedi
 ## All evasion attempts in one table
 
 [`results/attacks.md`](results/attacks.md) puts every arm below side by side, ordered by the access the attack
-had to a detector (`detbench attacks`). The attacks that get desklib below 45% TPR at 1% FPR all had
-desklib's score on each evaluated text: the feedback loops of claude-sonnet-5-5 (2.7%, AUROC 0.505), terra (43.0%) and deepseek (29.4%), and sentence-level
-best-of-N (1.9%, AUROC 0.652; 4.2% on RAID texts; 31.3% with Qwen3.8-27B as rewriter). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
+had to a detector (`detbench attacks`). The attacks that get desklib below 45% TPR at 1% FPR all had,
+on each evaluated text, the score of desklib or of a version of it fine-tuned as a defense. With desklib's own score: the feedback loops of claude-sonnet-5-5 (2.7%, AUROC 0.505), terra (43.0%) and deepseek (29.4%), and sentence-level
+best-of-N (1.9%, AUROC 0.652; 4.2% on RAID texts; 31.3% with Qwen3.8-27B as rewriter). With a fine-tuned version's score, desklib never queried: sonnet's loop (7.8%) and best-of-N
+on the logit (40.8%). The same search with Fast-DetectGPT or SuperAnnotate as selector leaves desklib
 at 92.5% and 87.7%. Prompts, few-shot examples and a fine-tuned model, all learned with desklib on
 training texts, leave desklib at 84.5–99.6% on held-out texts.
 
@@ -321,7 +322,7 @@ finals has a 95% CI upper bound of at most 10%.
 - Azure's content filter blocked some deepseek rewrites of RAID sentences; such a call yields no candidates and
   the sentence stays (amendment 2, counted in the X1 report).
 
-## Defending desklib against best-of-N (2026-12-30)
+## Defending desklib against best-of-N and sonnet's loop (2026-12-30)
 
 [`results/defender.md`](results/defender.md), [`results/bestofn-defended.md`](results/bestofn-defended.md) and
 [`results/bestofn-defended-logit.md`](results/bestofn-defended-logit.md), pre-registered in
@@ -357,10 +358,17 @@ seen attacked texts, win such texts back? The defense used half of the documents
   pre-registered in [`prereg/2026-12-30-defender-v2.md`](prereg/2026-12-30-defender-v2.md)). The same recipe with 1,415
   rewrites of sonnet's loop added (model v2) catches 100% [99.2, 100.0] of the loop's texts on documents that it was not
   trained on, and 98.8% of sonnet's ordinary texts, which it was not trained on either. It loses nothing on the other
-  attacks (99.6–100%). These texts were written against the released desklib; the loop against v2 is a separate arm.
-- **What this does not show.** The defense holds against best-of-N at this budget (7 rewrites per sentence, two passes,
-  about 188 queries per text), one run each. A longer search, another rewriter or a gradient-based attack on the
-  weights is not tested.
+  attacks (99.6–100%). These texts were written against the released desklib; the next point attacks v2 itself.
+- **The same loop, rerun with v2's score, does not break v2 (H2 refuted, 2026-12-30)**
+  ([`results/evasion-sonnet-v2.md`](results/evasion-sonnet-v2.md), same pre-registration, amendment 1). After 10 rounds v2
+  still catches 96.3% [93.4, 98.4] of the final texts (AUROC 0.995), and no text of 245 reaches the human median; against
+  the released desklib the loop got 302 of 479 there. Sonnet read the scores with seven decimals and none was shown as 1, so
+  rounding did not hide them, but they hardly moved: the median went from 0.999998 to 0.999994 in round 10, and 10 final
+  texts are below 0.5. The released desklib, never queried, catches only 7.8% [3.3, 12.7] of these texts.
+- **What this does not show.** The first fine-tuned model holds against best-of-N at this budget (7 rewrites per sentence,
+  two passes, about 188 queries per text), and v2 against 10 rounds of sonnet's loop, one run each. v2 was trained on texts
+  of this attacker with this prompt. A longer search, another attacker model that queries v2, best-of-N against v2, or a
+  gradient-based attack on the weights is not tested.
 - The released desklib, never queried, drops to 56.7% [44.3, 65.4] on the final texts of the first search and to 40.8%
   [24.5, 48.4] on those of the logit search.
 

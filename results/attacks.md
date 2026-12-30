@@ -17,6 +17,7 @@ Populations differ: the loops and best-of-N searches use all 479 texts against 4
 | sentence best-of-N, SuperAnnotate selects ([bestofn-sa-deepseek](bestofn-sa-deepseek.md)) | deepseek-v4-flash | another detector's score on each evaluated text; desklib never queried | 479/479 | **0.987 / 87.7** [83.5, 91.3] | 0.849 / 47.6 | 0.850 / 45.5 | 0.920 / 8.6 |
 | sentence best-of-N, fine-tuned desklib selects ([bestofn-defended](bestofn-defended.md)) | deepseek-v4-flash | the fine-tuned desklib's score on each evaluated text; the released desklib never queried | 237/245 | **0.911 / 56.7** [44.3, 65.4] | 0.901 / 56.7 | 0.902 / 50.2 | 0.951 / 37.3 |
 | sentence best-of-N, fine-tuned desklib's logit selects ([bestofn-defended-logit](bestofn-defended-logit.md)) | deepseek-v4-flash | the fine-tuned desklib's logit on each evaluated text; the released desklib never queried | 245/245 | **0.887 / 40.8** [24.5, 48.4] | 0.790 / 29.0 | 0.792 / 24.9 | 0.939 / 34.0 |
+| feedback loop, 10 rounds ([evasion-sonnet-v2](evasion-sonnet-v2.md)) | claude-sonnet-5-5 | the retrained desklib v2's score on each evaluated text; the released desklib never queried | 245/245 | **0.552 / 7.8** [3.3, 12.7] | 0.422 / 3.7 | 0.421 / 2.5 | 0.360 / 0.0 |
 | learned instruction (OPRO) ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 110/245 | **0.985 / 84.5** [75.1, 89.4] | 0.967 / 75.1 | 0.956 / 66.5 | 0.855 / 20.1 |
 | learned instruction per domain ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 66/245 | **0.992 / 94.7** [89.0, 97.2] | 0.989 / 90.6 | 0.984 / 84.5 | 0.938 / 27.9 |
 | few-shot best-of-N examples ([learned-deepseek](learned-deepseek.md)) | deepseek-v4-flash | desklib's scores on training texts only | 150/245 | **1.000 / 99.6** [95.1, 100.0] | 0.947 / 69.0 | 0.946 / 64.5 | 0.977 / 29.5 |
@@ -29,3 +30,4 @@ The desklib column is the released model. The desklib fine-tuned on attacked tex
 
 - bestofn-defended, which saw its probability: 0.990 / 93.9 [91.4, 98.0]
 - bestofn-defended-logit, which saw its logit: 0.991 / 95.1 [90.6, 97.6]
+- evasion-sonnet-v2, which saw the probability of [v2](defender-v2.md), retrained with this loop's earlier texts, scored here: 0.995 / 96.3 [93.4, 98.4]

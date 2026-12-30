@@ -51,3 +51,10 @@ def test_the_fine_tuned_desklib_is_reported_below_the_table(tmp_path) -> None:
     md = sm.markdown(sm.rows(tmp_path, tmp_path))
     assert "240/245" in md and "**0.650 / 2.0**" in md and md.count("0.900 / 50.0 [40.0, 60.0]") == 2
     assert "saw its probability" in md and "saw its logit" in md
+
+
+def test_the_loop_against_v2_names_v2(tmp_path) -> None:
+    det = _det(0.55, 0.08) | {"desklib-defended": {"auroc": 0.9, "tpr": 0.5, "tpr_ci": [0.4, 0.6]}}
+    (tmp_path / "evasion-sonnet-v2.json").write_text(json.dumps({"n": 245, "judged_valid": 245, "detectors": det}))
+    md = sm.markdown(sm.rows(tmp_path, tmp_path))
+    assert "245/245" in md and "saw the probability of [v2]" in md and "saw its probability" not in md
