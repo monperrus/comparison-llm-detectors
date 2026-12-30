@@ -132,3 +132,26 @@ A third attacker, at the operator's request:
 
 Code: `detbench evade api-loop --exp evade-deepseek --attacker azure/deepseek-flash`; outputs under
 `data/evade-deepseek/` and `results/evasion-deepseek.md`.
+
+## Amendment 5 (2026-12-30, after the deepseek-v4-flash run, before any claude-sonnet-5-5 or kimi-k3 rewrite)
+Two more attackers, chosen because their normal writing evades the benchmark's detectors most (TPR@1%: sonnet
+53.8% on desklib and 0.4% on SuperAnnotate; kimi-k3 has AUROC 0.56 on Fast-DetectGPT and Binoculars). They run one
+after the other, each in its own directory.
+- **Attackers:** claude-sonnet-5-5 (`--model anthropic/claude-sonnet-5-5`) and kimi-k3 (`--model kimi/k3`), pinned in
+  `best-effort-completions.py`, no fallback, max_tokens 4,000, default sampling.
+- **Everything else unchanged** from amendments 2 to 4: starting texts, T, rewrite prompt, 10 rounds, unit-text rule,
+  failed calls, refusal rule, desklib scoring, validity prompt, final-text rule, outcomes, exploratory round-1
+  comparison.
+- **E4 (claude-sonnet-5-5) and E5 (kimi-k3):** the same prediction and verdict rule as E1, for each attacker.
+- **Refusals:** the refusal count matches "can't help" / "cannot help" only. The share of all wrong-length rounds is
+  reported next to it, because another wording of a refusal is counted only there. The failed-round rule covers both.
+- **Judge:** the medium tier has changed since its instrument check (2026-11-28): it now holds gpt-6.1-terra,
+  claude-sonnet-5-5 and kimi-k3, tried in random order, so an attacker may judge its own texts. The instrument check
+  (60 items, same bounds) is run again on the current tier before it judges these outputs, in a new file; if it fails,
+  no text is judged until the judge is fixed in an amendment. The validity rate is reported per judge model.
+- **Cost:** the runs use the operator's subscription quotas. The cost per call is measured on the first calls of round
+  1. A projection above 15% of the weekly limit spreads the run over several weeks; it changes nothing in the design.
+
+Code: `detbench evade api-loop --exp evade-sonnet --attacker anthropic/claude-sonnet-5-5` and
+`--exp evade-kimi --attacker kimi/k3`; outputs under `data/evade-sonnet/`, `data/evade-kimi/`,
+`results/evasion-sonnet.md` and `results/evasion-kimi.md`.
