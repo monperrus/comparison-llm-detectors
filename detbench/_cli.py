@@ -597,6 +597,24 @@ def cmd_defend_transfer(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_defend_v2_prepare(args: argparse.Namespace) -> int:
+    from . import _defender_v2
+
+    n = _defender_v2.prepare(data_dir())
+    if args.json:
+        print(json.dumps(n))
+    return 0
+
+
+def cmd_defend_v2_report(args: argparse.Namespace) -> int:
+    from . import _defender_v2
+
+    s = _defender_v2.build(data_dir(), Path(args.out), args.n_boot)
+    if args.json:
+        print(json.dumps({"H1": s["H1"]}))
+    return 0
+
+
 def _bestofn_selectors() -> list[str]:
     from . import _bestofn
 
@@ -946,6 +964,16 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--n-boot", type=int, default=10_000)
     x.add_argument("--json", action="store_true")
     x.set_defaults(fn=cmd_defend_transfer)
+    x = df.add_parser("v2-prepare", help="v1's training set + sonnet's derive-half loop texts -> "
+                      "data/defender-v2/{train,texts}.jsonl (prereg/2026-12-30-defender-v2.md)")
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_v2_prepare)
+    x = df.add_parser("v2-report", help="H1 -> results/defender-v2.md + .json (after gpu_defend.py and gpu_score.py with "
+                      "DEFENDED_MODEL)")
+    x.add_argument("--out", default="results")
+    x.add_argument("--n-boot", type=int, default=10_000)
+    x.add_argument("--json", action="store_true")
+    x.set_defaults(fn=cmd_defend_v2_report)
     x = sub.add_parser("attacks", help="one table of every evasion attempt -> results/attacks.md (from results/*.json)")
     x.add_argument("--results", default="results")
     x.add_argument("--json", action="store_true")

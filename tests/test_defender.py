@@ -134,3 +134,28 @@ def test_transfer_check_and_verdict() -> None:
     assert dt.verdict({"tpr": 0.9, "tpr_ci": [0.8, 0.95]})[0] == "supported"
     assert "in part" in dt.verdict({"tpr": 0.6, "tpr_ci": [0.4, 0.7]})[1]
     assert "specific" in dt.verdict({"tpr": 0.2, "tpr_ci": [0.1, 0.49]})[1]
+
+
+def test_v2_trains_on_the_derive_half_of_the_loop_only(tmp_path) -> None:
+    from detbench import _defender_v2 as v2
+
+    docs = [f"d{i}" for i in range(30)]
+    (tmp_path / "evade").mkdir()
+    (tmp_path / v2.LOOP / "loop").mkdir(parents=True)
+    _defender._write(tmp_path / "evade" / "jobs.jsonl", [{"id": f"u{d}", "doc": d} for d in docs])
+    _defender._write(tmp_path / v2.LOOP / "loop" / "rounds.jsonl",
+                     [{"id": f"u{d}", "round": r, "text": None if r == 2 else f"{d} {r}"} for d in docs for r in range(3)])
+    got = v2.loop_rows(tmp_path)
+    assert {r["doc"] for r in got} == {d for d in docs if _imitate.half(d) == "derive"}
+    assert all(r["text"].endswith(" 1") and r["label"] == 1 for r in got)  # no starting text, no failed round
+
+
+def test_v2_verdict_needs_every_bar() -> None:
+    from detbench import _defender_v2 as v2
+
+    def res(loop: float, start: float) -> dict:
+        t = {v2.LOOP: loop, "attacked": 0.95, "start": start}
+        return {"benchmark": {k: {v2.V2: {"tpr": x}} for k, x in t.items()}}
+
+    assert v2.h1(res(0.90, 0.99)) == "supported"
+    assert v2.h1(res(0.89, 1.0)) == "refuted" and v2.h1(res(1.0, 0.98)) == "refuted"
