@@ -1,0 +1,2 @@
+# remote-news.py: new commits are told by its hooks at the next prompt, never by waking an idle session.
+@no-idle-wake
