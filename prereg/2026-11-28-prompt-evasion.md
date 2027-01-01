@@ -156,12 +156,13 @@ Code: `detbench evade api-loop --exp evade-sonnet --attacker anthropic/claude-so
 `--exp evade-kimi --attacker kimi/k3`; outputs under `data/evade-sonnet/`, `data/evade-kimi/`,
 `results/evasion-sonnet.md` and `results/evasion-kimi.md`.
 
-## Amendment 6 (2027-01-01, during round 3 of the kimi-k3 run, after 893 rewrites; cost only, no outcome analysed)
+## Amendment 6 (2027-01-01, during round 3 of the kimi-k3 run, after 893 rewrites; cost only)
 Amendment 5 spreads a run over several weeks when it is projected above 15% of the weekly limit. Kimi's weekly meter
 cannot show this: it reads 0% after 893 rewrites that used 8% of the month, and the API no longer sends its 7-day field.
 - **Replacement measure:** the monthly meter. 15% of a week is taken as 15% of 7/31 of the month, 3.4% of the month.
 - **Effect:** the run is above it, so it was stopped at 8% of the month. From 2027-01-05 it resumes in one portion a
   week, each stopped when the monthly meter has risen by 3.4 points (other uses of the same account count too).
+- **Known when written:** the loop log, 237 of 479 texts at or below T after round 2, before any validity check.
 - **Unchanged:** prompt, rounds, scoring, judge, outcomes, and E5. The loop resumes from its saved rewrites; no
   rewrite is repeated or dropped. Threat: the served kimi-k3 may change between weeks; the date of every call is in the
   completions log.
